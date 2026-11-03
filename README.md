@@ -18,7 +18,7 @@ Aplikasi manajemen apotek dan kasir berbasis Web (ASP.NET Core C#) yang dilengka
 - **Design Tools:** Draw.io (ERD)
 
 ### 📁 Struktur Repositori
-- `/docs`: Berisi dokumen spesifikasi sistem (SRS) dan diagram ERD (.drawio).
+- `/docs`: Berisi dokumen besar serta pencatatan pengembangan
 - `/src` : Source code aplikasi ASP.NET Core.
 
 ### Informasi Tim
