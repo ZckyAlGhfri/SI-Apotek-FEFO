@@ -1,0 +1,551 @@
+@model PharmaSentinel.Models.ViewModels.KasirPosViewModel
+@{
+    ViewData["Title"] = "Kasir POS";
+}
+
+<!-- NAVBAR KASIR DENGAN DYNAMIC ISLAND & LOCK -->
+<partial name="_NavbarKasir" model='@("POS")' />
+
+@if (!Model.IsShiftAktif)
+{
+    <!-- GERBANG BUKA SHIFT BARU (ADMIN-LOCKED FLOAT) -->
+    <div class="workspace-wrapper d-flex align-items-center justify-content-center" style="min-height: 80vh; margin-top: 60px;">
+        <div class="card border-0 shadow-lg rounded-4 p-5 text-center" style="max-width: 500px; background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+            <div class="mx-auto mb-3 d-inline-flex p-4 rounded-circle" style="background: var(--brand-teal-light); color: var(--brand-teal); font-size: 2.2rem;">
+                <i class="bi bi-safe2"></i>
+            </div>
+            <h4 class="fw-bold mb-2" style="color: var(--text-heading);">Laci Kasir Belum Dibuka</h4>
+            <p class="small text-muted mb-4">Halo <strong>@Model.NamaKasir</strong>, Anda belum memiliki sesi shift aktif saat ini. Silakan periksa fisik uang kembalian di laci sebelum memulai pelayanan pasien.</p>
+
+            <div class="p-3 rounded-4 bg-light border mb-4 text-start">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small text-muted fw-semibold">Modal Awal Tetap (Kebijakan Apotek):</span>
+                    <span class="badge bg-secondary-subtle text-secondary border">Read-Only</span>
+                </div>
+                <h4 class="fw-bold m-0" style="color: var(--brand-teal);">Rp @Model.ModalAwalAktif.ToString("N0")</h4>
+                <small class="text-muted d-block mt-1" style="font-size: 0.72rem;"><i class="bi bi-shield-lock me-1"></i> Nominal dikunci oleh manajemen untuk mencegah manipulasi kas.</small>
+            </div>
+
+            <button type="button" class="btn btn-dark w-100 py-3 rounded-pill fw-bold shadow-sm" style="background: var(--brand-teal); border: none;" onclick="handleBukaShiftBaru()">
+                <i class="bi bi-unlock-fill me-2"></i> Konfirmasi Fisik Sesuai & Buka Shift Baru
+            </button>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            async function handleBukaShiftBaru() {
+                const response = await fetch('/Kasir/BukaShiftBaru', { method: 'POST' });
+                const res = await response.json();
+                if (res.isSukses) {
+                    PharmaAlert.success(res.pesan, "Laci Kasir Dibuka", () => window.location.reload());
+                } else {
+                    PharmaAlert.error(res.pesan);
+                }
+            }
+        </script>
+    }
+}
+else
+{
+    <!-- LETAKKAN SELURUH KODE TOP COCKPIT BAR, MAIN WORKSPACE COCKPIT, MODAL & SECTION SCRIPTS YANG SUDAH ADA DI DALAM BLOK ELSE INI -->
+
+<!-- 1. TOP COCKPIT BAR (OMNI SEARCH + CATEGORY CHIPS) -->
+<div class="top-cockpit-bar">
+    
+    <!-- BINGKAI HEADER KOKPIT (KONSISTENSI DENGAN HALAMAN LAIN) -->
+    <div class="page-header-banner mb-2">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-cart3"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Meja Kasir & Titik Penjualan POS</h4>
+                <p class="small m-0 text-muted">Otomasi alokasi antrean tanggal kedaluwarsa terdekat (FEFO Engine Live MySQL).</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-person-check text-success me-1"></i> Kasir: <strong>@Model.NamaKasir</strong>
+            </span>
+        </div>
+    </div>
+
+    <!-- OMNI SEARCH HUD -->
+    <div class="omni-hud">
+        <i class="bi bi-search text-muted fs-5"></i>
+        <input type="text" class="omni-input" id="searchBar" placeholder="Cari obat berdasarkan nama, bentuk sediaan, atau kode SKU..." oninput="handleSearch(this.value)">
+        <span class="badge bg-light text-muted border px-2 py-1 small">ESC Clear</span>
+    </div>
+
+    <!-- CHIPS FILTER KATEGORI -->
+    <div class="category-chips-row">
+        <button class="chip-btn active" onclick="filterCategory('Semua', this)">Semua Obat (@Model.KatalogObat.Count)</button>
+        @foreach (var kat in Model.DaftarKategori)
+        {
+            <button class="chip-btn" onclick="filterCategory('@kat', this)">@kat</button>
+        }
+    </div>
+</div>
+
+<!-- 2. MAIN WORKSPACE COCKPIT (DUAL PANE SEIMBANG RATA BAWAH) -->
+<div class="workspace-wrapper">
+    <div class="cockpit-grid">
+        
+        <!-- KOLOM KIRI: KATALOG OBAT (GRID KELIPATAN 3 + PAGINATION) -->
+        <div class="cockpit-left-pane">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-grid-fill text-muted me-2"></i>Katalog Obat Siap Jual</h6>
+                    <small class="text-muted"><i class="bi bi-check-circle-fill text-success"></i> Seluruh batch tervalidasi FEFO</small>
+                </div>
+
+                <!-- GRID OBAT (3 KOLOM PRESISI) -->
+                <div class="product-card-grid" id="productGridContainer"></div>
+            </div>
+
+            <!-- KONTROL PAGINATION + SELECTOR KELIPATAN 3 (ZERO RELOAD) -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-4 p-3 rounded-4 bg-white border gap-2" style="border-color: var(--border-subtle) !important;">
+                
+                <!-- Page Size Selector (Kelipatan 3) -->
+                <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted fw-bold">Tampilkan:</small>
+                    <select class="form-select form-select-sm" style="width: auto; padding: 4px 30px 4px 12px !important;" id="posPageSizeSelect" onchange="onPosPageSizeChange(this.value)">
+                        <option value="6" selected>6 obat (2 baris)</option>
+                        <option value="9">9 obat (3 baris)</option>
+                        <option value="12">12 obat (4 baris)</option>
+                        <option value="15">15 obat (5 baris)</option>
+                    </select>
+                </div>
+
+                <small class="text-muted fw-bold" id="paginationInfoText">Memuat katalog...</small>
+                <ul class="pagination-cockpit m-0" id="paginationControls"></ul>
+            </div>
+        </div>
+
+        <!-- KOLOM KANAN: ADAPTIVE DUAL-STATE COMPANION PANE (STRETCH SEJAJAR PAGINATION) -->
+        <div class="right-companion-pane">
+            
+            <!-- STATE A: SAAT KERANJANG KOSONG -->
+            <div id="shiftCompanionState" class="shift-companion-state">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                        <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-speedometer2 text-teal me-2" style="color: var(--brand-teal);"></i>Status Shift Kasir</h6>
+                        <span class="badge bg-success-subtle text-success rounded-pill px-2">Shift Aktif</span>
+                    </div>
+
+                    <div class="row g-2 my-3">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <small class="text-muted">Total Nota Hari Ini</small>
+                                <h4 class="fw-bold m-0 mt-1" style="color: var(--text-heading);">@Model.TotalNotaShift</h4>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3 bg-light border">
+                                <small class="text-muted">Omzet Shift Saya</small>
+                                <h6 class="fw-bold m-0 mt-2 text-truncate" style="color: var(--brand-teal);">Rp @Model.TotalOmzetShift.ToString("N0")</h6>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="scanner-radar-box">
+                        <div class="scanner-radar-icon mb-2">
+                            <i class="bi bi-upc-scan"></i>
+                        </div>
+                        <h6 class="fw-bold m-0" style="color: var(--text-heading);">Scanner Barcode Standby</h6>
+                        <p class="text-muted small m-0 mt-1">Arahkan barcode fisik atau klik kartu obat untuk memulai transaksi.</p>
+                    </div>
+
+                    <div class="p-3 rounded-3 bg-light border mt-2">
+                        <div class="fw-bold small mb-2" style="color: var(--text-heading);"><i class="bi bi-person-badge me-2"></i>Petugas Aktif:</div>
+                        <div class="small fw-bold" style="color: var(--brand-teal);">@Model.NamaKasir</div>
+                        <small class="text-muted">Tersambung ke Basis Data MySQL</small>
+                    </div>
+                </div>
+
+                <div class="text-center pt-3 border-top text-muted small">
+                    <i class="bi bi-shield-check text-success me-1"></i> ACID Transaction Engine Ready
+                </div>
+            </div>
+
+            <!-- STATE B: SAAT OBAT DIPILIH (STRUK KASIR & ALOKASI FEFO) -->
+            <div id="activeCartState" class="active-cart-state">
+                <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                    <div>
+                        <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-receipt-cutoff me-2"></i>Struk Transaksi</h6>
+                        <small class="text-muted">Auto-Generated No Faktur</small>
+                    </div>
+                    <button class="btn btn-link text-danger text-decoration-none btn-sm p-0 fw-bold" onclick="clearCart()">
+                        <i class="bi bi-trash"></i> Reset
+                    </button>
+                </div>
+
+                <div id="cartItemsList" style="flex: 1; max-height: 340px; overflow-y: auto; padding: 12px 0;"></div>
+
+                <div class="pt-3 border-top">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted fw-bold">Total Nilai:</span>
+                        <h4 class="fw-bold m-0" style="color: var(--brand-teal);" id="cartTotalText">Rp 0</h4>
+                    </div>
+
+                    <div class="mb-3">
+                        <input type="number" class="form-control rounded-pill text-center py-2" id="inputUang" placeholder="Nominal Uang Diterima (Rp)" oninput="calcChange()">
+                        <div class="text-end small mt-1 fw-bold" id="labelKembalian"></div>
+                    </div>
+
+                    <button class="btn btn-dark w-100 py-3 rounded-pill fw-bold shadow-sm" id="btnCheckout" onclick="submitRealCheckout()">
+                        <i class="bi bi-printer me-1"></i> Proses & Potong Batch (MySQL)
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<!-- MODAL STRUK SUKSES -->
+<div class="modal fade" id="modalStrukSukses" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 p-3 border-0 shadow text-center">
+            <div class="mx-auto mb-2 d-inline-flex p-3 rounded-circle" style="background: var(--brand-teal-light); color: var(--brand-teal); font-size: 1.8rem;">
+                <i class="bi bi-check2-circle"></i>
+            </div>
+            <h5 class="fw-bold m-0" style="color: var(--text-heading);">Transaksi Sah!</h5>
+            <small class="text-muted">Stok fisik batch telah terpotong di MySQL.</small>
+            
+            <div class="p-3 bg-light rounded text-start my-3 small border">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>No Faktur:</span>
+                    <strong id="modalStrukFaktur">-</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Total Belanja:</span>
+                    <strong id="modalStrukTotal">-</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Kembalian:</span>
+                    <strong class="text-success" id="modalStrukKembalian">-</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>Status Transaksi:</span>
+                    <span class="badge bg-success-subtle text-success">COMMITTED (ACID)</span>
+                </div>
+            </div>
+
+            <button class="btn btn-dark w-100 rounded-pill mb-2" data-bs-dismiss="modal" onclick="window.location.reload()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Transaksi Baru
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const KATALOG_REAL = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.KatalogObat));
+
+        let cart = {};
+        let currentCategory = "Semua";
+        let searchQuery = "";
+        let currentPage = 1;
+        let posPageSize = 6; // DEFAULT 6 KARTU (2 BARIS PRESISI KELIPATAN 3)
+
+        function getCategoryStyle(cat) {
+            const c = cat.toLowerCase();
+            if (c.includes("analgesik")) return { accent: "#0d9488", badge: "bg-info-subtle text-info-emphasis border-info-subtle" };
+            if (c.includes("antibiotik")) return { accent: "#4f46e5", badge: "bg-primary-subtle text-primary-emphasis border-primary-subtle" };
+            if (c.includes("antihistamin")) return { accent: "#7c3aed", badge: "bg-secondary-subtle text-secondary-emphasis border-secondary-subtle" };
+            if (c.includes("sirup")) return { accent: "#d97706", badge: "bg-warning-subtle text-warning-emphasis border-warning-subtle" };
+            if (c.includes("lambung")) return { accent: "#059669", badge: "bg-success-subtle text-success-emphasis border-success-subtle" };
+            if (c.includes("vitamin")) return { accent: "#e11d48", badge: "bg-danger-subtle text-danger-emphasis border-danger-subtle" };
+            return { accent: "#0d9488", badge: "bg-light text-dark border" };
+        }
+
+        function getFilteredMedicines() {
+            return KATALOG_REAL.filter(m => {
+                const matchQuery = m.NamaObat.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                   m.KodeObat.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                   m.Kategori.toLowerCase().includes(searchQuery.toLowerCase());
+                const matchCat = (currentCategory === "Semua") || (m.Kategori === currentCategory);
+                return matchQuery && matchCat;
+            });
+        }
+
+        function renderCatalog() {
+            const container = document.getElementById("productGridContainer");
+            container.innerHTML = "";
+
+            const filtered = getFilteredMedicines();
+            const total = filtered.length;
+            const totalPages = Math.ceil(total / posPageSize) || 1;
+            currentPage = Math.max(1, Math.min(currentPage, totalPages));
+
+            const startIdx = (currentPage - 1) * posPageSize;
+            const endIdx = Math.min(startIdx + posPageSize, total);
+            const pageData = filtered.slice(startIdx, endIdx);
+
+            if (pageData.length === 0) {
+                container.innerHTML = `<div class="col-12 text-center py-5 text-muted"><i class="bi bi-search fs-1"></i><p class="mt-2">Obat tidak ditemukan.</p></div>`;
+                document.getElementById("paginationInfoText").innerText = "0 obat ditemukan";
+                document.getElementById("paginationControls").innerHTML = "";
+                return;
+            }
+
+            pageData.forEach(med => {
+                const style = getCategoryStyle(med.Kategori);
+                const card = document.createElement("div");
+                card.className = "card-medicine";
+                card.style.setProperty("--card-accent", style.accent);
+                card.onclick = () => addDrugToCart(med.IdObat);
+
+                card.innerHTML = `
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge ${style.badge} border small">${med.Kategori}</span>
+                            <span class="badge" style="background: var(--brand-teal-light); color: var(--brand-teal); font-size: 0.72rem; font-weight: 700;">
+                                Sisa: ${med.TotalStok} Unit
+                            </span>
+                        </div>
+                        <div class="fw-bold mt-2" style="color: var(--text-heading); font-size: 0.95rem;">${med.NamaObat}</div>
+                        <small class="text-muted d-block">${med.BentukSediaan} • ${med.KodeObat}</small>
+                        
+                        <div class="fefo-pill-box">
+                            <div class="text-muted" style="font-size: 0.68rem; font-weight: 700;">FEFO TERDEKAT:</div>
+                            <code style="font-size: 0.76rem;">${med.ClosestBatchNo}</code>
+                            <div class="small text-danger fw-bold" style="font-size: 0.72rem;">ED: ${med.ClosestBatchED}</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                        <span class="fw-bold" style="color: var(--brand-teal); font-size: 0.95rem;">Rp ${med.HargaJual.toLocaleString('id-ID')}</span>
+                        <div class="card-btn-plus">+</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById("paginationInfoText").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${total} obat aktif`;
+            renderPaginationUI(totalPages);
+        }
+
+        function renderPaginationUI(totalPages) {
+            const controls = document.getElementById("paginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentPage === 1);
+            prev.onclick = () => { currentPage--; renderCatalog(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentPage = i; renderCatalog(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentPage === totalPages);
+            next.onclick = () => { currentPage++; renderCatalog(); };
+            controls.appendChild(next);
+        }
+
+        function onPosPageSizeChange(val) {
+            posPageSize = parseInt(val) || 6;
+            currentPage = 1;
+            renderCatalog();
+        }
+
+        function filterCategory(cat, btn) {
+            currentCategory = cat;
+            currentPage = 1;
+            document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            renderCatalog();
+        }
+
+        function handleSearch(val) {
+            searchQuery = val;
+            currentPage = 1;
+            renderCatalog();
+        }
+
+        function addDrugToCart(id) {
+            const med = KATALOG_REAL.find(m => m.IdObat === id);
+            const currentQty = cart[id] || 0;
+
+            if (currentQty >= med.TotalStok) {
+                alert(`Peringatan: Stok fisik ${med.NamaObat} hanya tersisa ${med.TotalStok} unit di database!`);
+                return;
+            }
+
+            cart[id] = currentQty + 1;
+            updateCartUI();
+        }
+
+        function removeDrugFromCart(id) {
+            if (cart[id]) {
+                cart[id] -= 1;
+                if (cart[id] <= 0) delete cart[id];
+            }
+            updateCartUI();
+        }
+
+        function clearCart() {
+            cart = {};
+            updateCartUI();
+            document.getElementById("inputUang").value = "";
+            document.getElementById("labelKembalian").innerText = "";
+        }
+
+        function updateCartUI() {
+            const shiftState = document.getElementById("shiftCompanionState");
+            const cartState = document.getElementById("activeCartState");
+            const itemsList = document.getElementById("cartItemsList");
+            const keys = Object.keys(cart);
+
+            if (keys.length > 0) {
+                shiftState.style.display = "none";
+                cartState.style.display = "flex";
+            } else {
+                shiftState.style.display = "flex";
+                cartState.style.display = "none";
+                return;
+            }
+
+            itemsList.innerHTML = "";
+            let grandTotal = 0;
+
+            keys.forEach(idStr => {
+                const id = parseInt(idStr);
+                const med = KATALOG_REAL.find(m => m.IdObat === id);
+                const qty = cart[id];
+                const subtotal = qty * med.HargaJual;
+                grandTotal += subtotal;
+
+                let remaining = qty;
+                let allocationHTML = "";
+                let batchCount = 0;
+
+                med.Batches.forEach(b => {
+                    if (remaining <= 0) return;
+                    batchCount++;
+                    const taken = Math.min(remaining, b.Stock);
+                    remaining -= taken;
+
+                    allocationHTML += `
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 0.74rem;">
+                            <span><i class="bi bi-box-arrow-right text-success"></i> ${b.BatchNo} (${b.EdFormatted})</span>
+                            <strong class="text-dark">${taken} Unit</strong>
+                        </div>
+                    `;
+                });
+
+                const isSplit = batchCount > 1;
+
+                const itemRow = document.createElement("div");
+                itemRow.className = "p-2 rounded border mb-2 bg-light";
+                itemRow.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong class="small" style="color: var(--text-heading);">${med.NamaObat}</strong>
+                        <div class="d-flex align-items-center gap-1">
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-circle" onclick="removeDrugFromCart(${id})">-</button>
+                            <span class="small fw-bold px-1">${qty}</span>
+                            <button class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-circle" onclick="addDrugToCart(${id})">+</button>
+                        </div>
+                    </div>
+                    <div class="p-2 rounded mt-2 border bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-muted" style="font-size: 0.68rem; font-weight: 700;">ALOKASI BATCH FEFO:</span>
+                            ${isSplit ? '<span class="fefo-split-tag"><i class="bi bi-diagram-2"></i> SPLIT BATCH</span>' : '<span class="badge bg-light text-dark" style="font-size: 0.65rem;">1 Batch</span>'}
+                        </div>
+                        ${allocationHTML}
+                    </div>
+                    <div class="text-end small fw-bold mt-1" style="color: var(--brand-teal);">
+                        Rp ${subtotal.toLocaleString('id-ID')}
+                    </div>
+                `;
+                itemsList.appendChild(itemRow);
+            });
+
+            document.getElementById("cartTotalText").innerText = "Rp " + grandTotal.toLocaleString('id-ID');
+            calcChange();
+        }
+
+        function calcChange() {
+            let total = 0;
+            Object.keys(cart).forEach(id => {
+                const med = KATALOG_REAL.find(m => m.IdObat === parseInt(id));
+                total += (cart[id] * med.HargaJual);
+            });
+            const uang = parseFloat(document.getElementById("inputUang").value) || 0;
+            const label = document.getElementById("labelKembalian");
+
+            if (uang === 0) {
+                label.innerText = "";
+            } else if (uang < total) {
+                label.innerText = `Kurang: Rp ${(total - uang).toLocaleString('id-ID')}`;
+                label.className = "text-end small mt-1 fw-bold text-danger";
+            } else {
+                label.innerText = `Kembalian: Rp ${(uang - total).toLocaleString('id-ID')}`;
+                label.className = "text-end small mt-1 fw-bold text-success";
+            }
+        }
+
+        async function submitRealCheckout() {
+            const keys = Object.keys(cart);
+            if (keys.length === 0) return;
+
+            let total = 0;
+            const itemsPayload = [];
+            keys.forEach(id => {
+                const med = KATALOG_REAL.find(m => m.IdObat === parseInt(id));
+                total += (cart[id] * med.HargaJual);
+                itemsPayload.push({ IdObat: parseInt(id), Kuantitas: cart[id] });
+            });
+
+            const uang = parseFloat(document.getElementById("inputUang").value) || 0;
+            if (uang < total) {
+                alert(`Nominal uang kurang! Total: Rp ${total.toLocaleString('id-ID')}`);
+                return;
+            }
+
+            const btn = document.getElementById("btnCheckout");
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Memproses...`;
+
+            try {
+                const response = await fetch('/Kasir/Checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ Items: itemsPayload, NominalBayar: uang, MetodePembayaran: "Tunai" })
+                });
+
+                const result = await response.json();
+                if (result.isSukses) {
+                    document.getElementById("modalStrukFaktur").innerText = result.noFaktur;
+                    document.getElementById("modalStrukTotal").innerText = "Rp " + result.totalBelanja.toLocaleString('id-ID');
+                    document.getElementById("modalStrukKembalian").innerText = "Rp " + result.kembalian.toLocaleString('id-ID');
+                    new bootstrap.Modal(document.getElementById("modalStrukSukses")).show();
+                    clearCart();
+                } else {
+                    alert("TRANSAKSI DITOLAK: " + result.pesan);
+                }
+            } catch (err) {
+                alert("Kesalahan jaringan saat transaksi.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="bi bi-printer me-1"></i> Proses & Potong Batch (MySQL)`;
+            }
+        }
+
+        renderCatalog();
+    </script>
+}
+}

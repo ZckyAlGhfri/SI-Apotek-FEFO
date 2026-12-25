@@ -1,0 +1,276 @@
+@model PharmaSentinel.Models.ViewModels.AdminAuditShiftQueueViewModel
+@{
+    ViewData["Title"] = "Antrean Audit Shift Kasir";
+}
+
+<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU AUDIT -->
+<partial name="_NavbarAdmin" model='@("Audit")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-clipboard-check"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Pusat Kendali Antrean Audit Shift</h4>
+                <p class="small m-0 text-muted">Audit berantai kronologis (Aturan FIFO): shift terdahulu wajib diselesaikan terlebih dahulu guna menjaga integritas saldo kas (Live MySQL).</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-hourglass-split text-warning me-1"></i> Aturan Audit FIFO Aktif
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. BENTO STATS ANTREAN SHIFT -->
+    <div class="row g-3 mb-4">
+        <!-- Menunggu Audit (Kuning) -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--warning-amber) !important;">
+                <small class="text-warning fw-bold">Menunggu Audit (Tertumpuk)</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--warning-amber);">@Model.TotalMenungguAudit <small class="fs-6 text-muted">Sesi Shift</small></h3>
+                <small class="text-muted">Wajib diverifikasi sesuai urutan kronologis</small>
+            </div>
+        </div>
+
+        <!-- Shift Aktif Berjalan (Biru/Teal) -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--brand-teal) !important;">
+                <small class="fw-bold" style="color: var(--brand-teal);">Shift Sedang Berjalan (Aktif)</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--brand-teal);">@Model.TotalSesiAktif <small class="fs-6 text-muted">Laci Terbuka</small></h3>
+                <small class="text-muted">Kasir sedang bertugas di meja POS</small>
+            </div>
+        </div>
+
+        <!-- Sesi Disahkan (Hijau) -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--success-green) !important;">
+                <small class="text-success fw-bold">Telah Disahkan & Ditutup</small>
+                <h3 class="fw-bold m-0 mt-1 text-success">@Model.TotalDisahkan <small class="fs-6 text-muted">Sesi</small></h3>
+                <small class="text-muted">Kas fisik tersimpan sah di brankas</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. CARD TABEL ANTREAN MASTER SHIFT -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-list-task text-teal me-2" style="color: var(--brand-teal);"></i>Daftar Riwayat & Antrean Sesi Kasir</h6>
+                <small class="text-muted">Klik tombol periksa pada shift yang memenuhi syarat antrean untuk melihat komparasi kas fisik.</small>
+            </div>
+        </div>
+
+        <!-- TOOLBAR TERPADU (LIVE SEARCH + FILTER STATUS + SORT PRESETS) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <!-- 1. Live Search Input -->
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="queueSearchInput" placeholder="Cari nama kasir atau nomor sesi..." oninput="onQueueSearch(this.value)">
+                </div>
+            </div>
+
+            <!-- 2. Dropdown Filter Status -->
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="queueStatusFilter" onchange="onQueueStatusChange(this.value)">
+                    <option value="">Semua Status Sesi</option>
+                    <option value="Menunggu_Audit" selected>🟡 Menunggu Audit Saja</option>
+                    <option value="Aktif">🔵 Sedang Aktif (Berjalan)</option>
+                    <option value="Disahkan">🟢 Telah Disahkan</option>
+                </select>
+            </div>
+
+            <!-- 3. Sort Presets (Opsi B) -->
+            <div class="col-md-4 col-6">
+                <select class="form-select" id="queueSortSelect" onchange="onQueueSortChange(this.value)">
+                    <option value="id_asc">🟢 Urutan Antrean FIFO: Terlama dulu (Default)</option>
+                    <option value="id_desc">⚪ Sesi Paling Baru</option>
+                    <option value="kasir_asc">⚪ Nama Kasir: A → Z</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DATA ANTREAN -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>ID Sesi</th>
+                        <th>Kasir Bertugas</th>
+                        <th>Waktu Buka - Tutup</th>
+                        <th>Penjualan + Modal</th>
+                        <th>Fisik Laci Kasir</th>
+                        <th>Status Audit</th>
+                        <th class="text-center">Tindakan Supervisor</th>
+                    </tr>
+                </thead>
+                <tbody id="tableQueueBody" style="font-size: 0.86rem;">
+                    <!-- Diinjeksi via JavaScript Pipeline -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="queuePageSizeSelect" onchange="onQueuePageSizeChange(this.value)">
+                    <option value="5" selected>5 sesi per halaman</option>
+                    <option value="10">10 sesi per halaman</option>
+                    <option value="15">15 sesi per halaman</option>
+                </select>
+            </div>
+
+            <small class="text-muted fw-bold" id="queuePaginationInfo">Memuat antrean...</small>
+            <ul class="pagination-cockpit m-0" id="queuePaginationControls"></ul>
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        let rawQueueData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AntreanSesi));
+
+        let searchQueue = "";
+        let filterStatus = "Menunggu_Audit"; // Default: Prioritaskan yang menunggu audit
+        let sortQueue = "id_asc"; // Default FIFO
+        let currentQueuePage = 1;
+        let queuePageSize = 5;
+
+        // SINGLE DATA PIPELINE MASTER SHIFT
+        function runQueuePipeline() {
+            // 1. Search
+            let result = rawQueueData.filter(s => {
+                const q = searchQueue.toLowerCase();
+                return s.NamaKasir.toLowerCase().includes(q) ||
+                       String(s.IdSesi).includes(q) ||
+                       s.UsernameKasir.toLowerCase().includes(q);
+            });
+
+            // 2. Filter Status
+            if (filterStatus !== "") {
+                result = result.filter(s => s.Status.toLowerCase() === filterStatus.toLowerCase());
+            }
+
+            // 3. Sorting (FIFO vs LIFO)
+            result.sort((a, b) => {
+                switch (sortQueue) {
+                    case "id_asc": return a.IdSesi - b.IdSesi; // FIFO Terlama ke Atas
+                    case "id_desc": return b.IdSesi - a.IdSesi;
+                    case "kasir_asc": return a.NamaKasir.localeCompare(b.NamaKasir);
+                    default: return 0;
+                }
+            });
+
+            // 4. Pagination
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / queuePageSize) || 1;
+            currentQueuePage = Math.max(1, Math.min(currentQueuePage, totalPages));
+
+            const startIdx = (currentQueuePage - 1) * queuePageSize;
+            const endIdx = Math.min(startIdx + queuePageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 5. Render ke Tabel HTML
+            const tbody = document.getElementById("tableQueueBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-inbox fs-3 d-block mb-1"></i>Tidak ada antrean shift yang sesuai dengan filter.</td></tr>`;
+                document.getElementById("queuePaginationInfo").innerText = "0 sesi ditemukan";
+                document.getElementById("queuePaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(s => {
+                const tr = document.createElement("tr");
+
+                let statusBadge = "";
+                let actionBtn = "";
+
+                if (s.Status === "Disahkan") {
+                    statusBadge = `<span class="badge bg-success-subtle text-success border"><i class="bi bi-check-all me-1"></i>Disahkan</span>`;
+                    actionBtn = `<a href="/Admin/DetailAuditShift?idSesi=${s.IdSesi}" class="btn btn-sm btn-outline-dark rounded-pill px-3"><i class="bi bi-eye me-1"></i>Lihat Berkas</a>`;
+                } else if (s.Status === "Aktif") {
+                    statusBadge = `<span class="badge bg-info-subtle text-info border"><i class="bi bi-play-circle me-1"></i>Sedang Bertugas</span>`;
+                    actionBtn = `<button class="btn btn-sm btn-outline-secondary rounded-pill px-3" disabled title="Kasir belum melakukan tutup shift (laci masih terbuka)"><i class="bi bi-hourglass-split me-1"></i>Laci Terbuka</button>`;
+                } else {
+                    // Status: Menunggu_Audit
+                    statusBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border"><i class="bi bi-clock-history me-1"></i>Menunggu Audit</span>`;
+
+                    // IMPLEMENTASI KUNCI FIFO (HANYA SHIFT TERLAMA YANG BOLEH DIBUKA)
+                    if (s.IsEligibleToAudit) {
+                        actionBtn = `<a href="/Admin/DetailAuditShift?idSesi=${s.IdSesi}" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold shadow-sm" style="background: var(--brand-teal); border: none;"><i class="bi bi-search me-1"></i>Periksa Kasir</a>`;
+                    } else {
+                        actionBtn = `<button class="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled title="Terkunci: Wajib mengesahkan Sesi #${s.BlockedBySesiId} yang lebih lama terlebih dahulu!"><i class="bi bi-lock-fill me-1"></i>Terkunci (Antrean #${s.BlockedBySesiId})</button>`;
+                    }
+                }
+
+                const totalHarusnya = s.TotalPenjualan + s.ModalAwal;
+                const fisikText = s.FisikKasLaci !== null ? `Rp ${Number(s.FisikKasLaci).toLocaleString('id-ID')}` : `<span class="text-muted fst-italic">Belum dihitung</span>`;
+
+                tr.innerHTML = `
+                    <td><strong>#${s.IdSesi}</strong></td>
+                    <td>
+                        <strong style="color: var(--text-heading);">${s.NamaKasir}</strong>
+                        <div class="small text-muted" style="font-size: 0.72rem;">User: ${s.UsernameKasir}</div>
+                    </td>
+                    <td>
+                        <div class="small fw-semibold" style="color: var(--text-heading);">${s.WaktuBukaFmt}</div>
+                        <small class="text-muted d-block" style="font-size: 0.72rem;">s/d ${s.WaktuTutupFmt}</small>
+                    </td>
+                    <td><strong style="color: var(--text-heading);">Rp ${totalHarusnya.toLocaleString('id-ID')}</strong></td>
+                    <td><strong style="color: var(--brand-teal);">${fisikText}</strong></td>
+                    <td>${statusBadge}</td>
+                    <td class="text-center">${actionBtn}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 6. Update Pagination UI
+            document.getElementById("queuePaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} sesi shift`;
+            renderQueuePaginationUI(totalPages);
+        }
+
+        function renderQueuePaginationUI(totalPages) {
+            const controls = document.getElementById("queuePaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentQueuePage === 1);
+            prev.onclick = () => { currentQueuePage--; runQueuePipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentQueuePage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentQueuePage = i; runQueuePipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentQueuePage === totalPages);
+            next.onclick = () => { currentQueuePage++; runQueuePipeline(); };
+            controls.appendChild(next);
+        }
+
+        function onQueueSearch(val) { searchQueue = val; currentQueuePage = 1; runQueuePipeline(); }
+        function onQueueStatusChange(val) { filterStatus = val; currentQueuePage = 1; runQueuePipeline(); }
+        function onQueueSortChange(val) { sortQueue = val; currentQueuePage = 1; runQueuePipeline(); }
+        function onQueuePageSizeChange(val) { queuePageSize = parseInt(val) || 5; currentQueuePage = 1; runQueuePipeline(); }
+
+        runQueuePipeline();
+    </script>
+}

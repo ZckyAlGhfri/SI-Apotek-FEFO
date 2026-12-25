@@ -1,0 +1,456 @@
+@model PharmaSentinel.Models.ViewModels.AdminKarantinaViewModel
+@{
+    ViewData["Title"] = "Ruang Karantina & Penanganan Obat";
+}
+
+<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU KARANTINA -->
+<partial name="_NavbarAdmin" model='@("Karantina")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-shield-slash"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Ruang Karantina & Penanganan Legal Obat</h4>
+                <p class="small m-0 text-muted">Isolasi fisik obat bermasalah (Regulasi CDOB/BPOM): Retur PBF khusus Near-ED, obat Expired wajib Pemusnahan Resmi (Live MySQL).</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge px-3 py-2 rounded-pill shadow-sm" style="background: #ffe4e6; color: #be123c; border: 1px solid #fecdd3;">
+                <i class="bi bi-lock-fill me-1"></i> Auto-Lock Kasir POS Aktif
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. BENTO STATS KELAYAKAN HUKUM KARANTINA -->
+    <div class="row g-3 mb-4">
+        <!-- Near-ED Bisa Retur -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--warning-amber) !important;">
+                <small class="fw-bold text-warning">Karantina Dini (Bisa Retur PBF)</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--warning-amber);">@Model.TotalBisaReturCount <small class="fs-6 text-muted">Batch</small></h3>
+                <small class="text-muted">Klaim Penggantian: <strong>Rp @Model.TotalEstimasiKlaimRetur.ToString("N0")</strong></small>
+            </div>
+        </div>
+
+        <!-- Expired Wajib Musnah -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--danger-red) !important;">
+                <small class="fw-bold text-danger">Kedaluwarsa Lampau (Wajib Musnah)</small>
+                <h3 class="fw-bold m-0 mt-1 text-danger">@Model.TotalWajibMusnahCount <small class="fs-6 text-muted">Batch</small></h3>
+                <small class="text-danger">Ditolak PBF • Beban Rugi: Rp @Model.TotalEstimasiKerugianMusnah.ToString("N0")</small>
+            </div>
+        </div>
+
+        <!-- Kepatuhan CDOB -->
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--brand-teal) !important;">
+                <small class="fw-bold" style="color: var(--brand-teal);">Kepatuhan Regulasi CDOB / BPOM</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--brand-teal);">100% Terisolasi</h3>
+                <small class="text-muted">Zero obat kedaluwarsa bocor ke pasien</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. CARD TABEL + UNIFIED COMMAND TOOLBAR -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-archive text-danger me-2"></i>Daftar Obat Berstatus Karantina Fisik</h6>
+                <small class="text-muted">Tombol tindakan resmi terkunci otomatis berdasarkan evaluasi masa simpan obat.</small>
+            </div>
+        </div>
+
+        <!-- TOOLBAR TERPADU (LIVE SEARCH + FILTER KELAYAKAN + SORT PRESETS) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <!-- 1. Live Search Input -->
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="karantinaSearchInput" placeholder="Cari obat, no batch, atau alasan penarikan..." oninput="onKarantinaSearch(this.value)">
+                </div>
+            </div>
+
+            <!-- 2. Dropdown Filter Kelayakan Hukum -->
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="karantinaKelayakanFilter" onchange="onKarantinaKelayakanChange(this.value)">
+                    <option value="">Semua Status Hukum</option>
+                    <option value="retur">🟢 Memenuhi Syarat Retur PBF</option>
+                    <option value="musnah">🔴 Ditolak PBF (Wajib Pemusnahan)</option>
+                </select>
+            </div>
+
+            <!-- 3. Sort Presets Dropdown (Opsi B) -->
+            <div class="col-md-4 col-6">
+                <select class="form-select" id="karantinaSortSelect" onchange="onKarantinaSortChange(this.value)">
+                    <option value="ed_asc">🟢 Batas ED: Terdekat / Lampau dulu</option>
+                    <option value="ed_desc">⚪ Batas ED: Paling Jauh</option>
+                    <option value="kerugian_desc">💰 Nilai Kerugian: Terbesar</option>
+                    <option value="kerugian_asc">⚪ Nilai Kerugian: Terkecil</option>
+                    <option value="qty_desc">📦 Kuantitas: Terbanyak</option>
+                    <option value="name_asc">⚪ Nama Obat: A → Z</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DATA KARANTINA -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>No. Batch & Obat</th>
+                        <th>Distributor Asal</th>
+                        <th>Batas ED & Alasan Penarikan</th>
+                        <th>Jumlah Diisolasi</th>
+                        <th>Nilai Modal</th>
+                        <th>Status Kelayakan PBF</th>
+                        <th class="text-center">Tindakan Hukum Resmi</th>
+                    </tr>
+                </thead>
+                <tbody id="tableKarantinaBody" style="font-size: 0.86rem;">
+                    <!-- Diinjeksi via JavaScript Single Data Pipeline -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="karantinaPageSizeSelect" onchange="onKarantinaPageSizeChange(this.value)">
+                    <option value="5" selected>5 data per halaman</option>
+                    <option value="10">10 data per halaman</option>
+                    <option value="15">15 data per halaman</option>
+                </select>
+            </div>
+
+            <small class="text-muted fw-bold" id="karantinaPaginationInfo">Memuat antrean...</small>
+            <ul class="pagination-cockpit m-0" id="karantinaPaginationControls"></ul>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- MODAL 1: CETAK SURAT RETUR KE DISTRIBUTOR (PBF) -->
+<div class="modal fade" id="modalReturPbf" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-file-earmark-arrow-up text-teal me-2" style="color: var(--brand-teal);"></i>Surat Pengajuan Retur Resmi PBF</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Penerbitan surat klaim pengembalian barang Near-ED ke distributor untuk nota kredit atau tukar guling.</p>
+                
+                <div class="p-3 rounded-3 mb-3 bg-light border">
+                    <input type="hidden" id="returIdKarantina">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Batch & Obat:</span>
+                        <strong id="returBatchObat" style="color: var(--text-heading);">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>PBF Tujuan:</span>
+                        <strong id="returPbfNama" style="color: var(--brand-teal);">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>Kuantitas Dikembalikan:</span>
+                        <strong id="returQty" class="text-danger">-</strong>
+                    </div>
+                </div>
+
+                <form onsubmit="handleKirimRetur(event)">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nomor Surat Jalan Retur</label>
+                        <input type="text" class="form-control rounded-pill px-3" id="returNoSurat" required placeholder="Contoh: RET-2026/XI/004">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold">Alasan Pengembalian Resmi</label>
+                        <select class="form-select" id="returAlasan" required>
+                            <option value="Mendekati Batas Kedaluwarsa (Perjanjian Retur Near-ED)">Mendekati Batas Kedaluwarsa (Perjanjian Retur Near-ED)</option>
+                            <option value="Cacat Kemasan / Segel Rusak Pabrik">Cacat Kemasan / Segel Rusak Pabrik</option>
+                            <option value="Batch Recall Penarikan Resmi Pabrik">Batch Recall Penarikan Resmi Pabrik</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 py-3 rounded-pill fw-bold" style="background: var(--brand-teal); border: none;">
+                        <i class="bi bi-printer me-1"></i> Cetak Surat Jalan Retur & Terbitkan
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: BERITA ACARA PEMUSNAHAN RESMI (BAP BPOM) -->
+<div class="modal fade" id="modalPemusnahanBap" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-danger"><i class="bi bi-trash3 me-2"></i>Berita Acara Pemusnahan Obat (BAP)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Pemusnahan fisik obat kedaluwarsa sesuai regulasi BPOM dengan saksi Apoteker Pengelola Apotek (APA).</p>
+                
+                <div class="p-3 rounded-3 mb-3 bg-light border">
+                    <input type="hidden" id="musnahIdKarantina">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Batch & Obat:</span>
+                        <strong id="musnahBatchObat" style="color: var(--text-heading);">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>Jumlah yang Dimusnahkan:</span>
+                        <strong id="musnahQty" class="text-danger">-</strong>
+                    </div>
+                </div>
+
+                <form onsubmit="handleKirimPemusnahan(event)">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nomor Dokumen BAP Resmi</label>
+                        <input type="text" class="form-control rounded-pill px-3" id="musnahNoBap" required placeholder="Contoh: BAP-BPOM/2026/XI/012">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nama Apoteker Penanggung Jawab / Saksi</label>
+                        <input type="text" class="form-control rounded-pill px-3" id="musnahSaksiApoteker" required value="apt. M. Zacky Alghifari, S.Farm">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold">Metode Pemusnahan Fisik</label>
+                        <select class="form-select" id="musnahMetode" required>
+                            <option value="Dekapsulasi / Penghancuran & Pelarutan Limbah Medis B3">Dekapsulasi / Penghancuran & Pelarutan Limbah Medis B3</option>
+                            <option value="Insinerasi Suhu Tinggi Berlisensi">Insinerasi Suhu Tinggi Berlisensi</option>
+                            <option value="Pengenceran Saluran Netralisasi Limbah Cair">Pengenceran Saluran Netralisasi Limbah Cair</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100 py-3 rounded-pill fw-bold">
+                        <i class="bi bi-file-earmark-check me-1"></i> Sahkan Pemusnahan & Cetak BAP
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // SERIALISASI DATA REAL MYSQL DARI CONTROLLER
+        let karantinaMasterData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DaftarKarantina));
+
+        let searchKarantina = "";
+        let filterKelayakan = "";
+        let sortKarantina = "ed_asc";
+        let currentKarantinaPage = 1;
+        let karantinaPageSize = 5;
+
+        // SINGLE DATA PIPELINE ANTI-TABRAKAN
+        function runKarantinaPipeline() {
+            // 1. Live Search
+            let result = karantinaMasterData.filter(k => {
+                const q = searchKarantina.toLowerCase();
+                return k.NamaObat.toLowerCase().includes(q) ||
+                       k.NomorBatch.toLowerCase().includes(q) ||
+                       k.NamaPemasok.toLowerCase().includes(q) ||
+                       k.AlasanPenarikan.toLowerCase().includes(q);
+            });
+
+            // 2. Filter Kelayakan Hukum CDOB
+            if (filterKelayakan === "retur") {
+                result = result.filter(k => k.IsBisaRetur);
+            } else if (filterKelayakan === "musnah") {
+                result = result.filter(k => !k.IsBisaRetur);
+            }
+
+            // 3. Sorting Engine
+            result.sort((a, b) => {
+                switch (sortKarantina) {
+                    case "ed_asc": return new Date(a.TanggalKadaluwarsaIso) - new Date(b.TanggalKadaluwarsaIso);
+                    case "ed_desc": return new Date(b.TanggalKadaluwarsaIso) - new Date(a.TanggalKadaluwarsaIso);
+                    case "kerugian_desc": return b.EstimasiKerugian - a.EstimasiKerugian;
+                    case "kerugian_asc": return a.EstimasiKerugian - b.EstimasiKerugian;
+                    case "qty_desc": return b.JumlahDitarik - a.JumlahDitarik;
+                    case "name_asc": return a.NamaObat.localeCompare(b.NamaObat);
+                    default: return 0;
+                }
+            });
+
+            // 4. Pagination Slicing
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / karantinaPageSize) || 1;
+            currentKarantinaPage = Math.max(1, Math.min(currentKarantinaPage, totalPages));
+
+            const startIdx = (currentKarantinaPage - 1) * karantinaPageSize;
+            const endIdx = Math.min(startIdx + karantinaPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 5. Render ke Tabel HTML
+            const tbody = document.getElementById("tableKarantinaBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-shield-check fs-3 d-block mb-1 text-success"></i>Tidak ada obat yang sedang berada di ruang karantina. Seluruh stok apotek aman!</td></tr>`;
+                document.getElementById("karantinaPaginationInfo").innerText = "0 obat diisolasi";
+                document.getElementById("karantinaPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(k => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>
+                        <code>${k.NomorBatch}</code>
+                        <div class="fw-bold mt-1" style="color: var(--text-heading);">${k.NamaObat}</div>
+                        <small class="badge bg-light text-muted border">${k.BentukSediaan}</small>
+                    </td>
+                    <td style="color: var(--text-muted);">${k.NamaPemasok}</td>
+                    <td>
+                        <span class="fw-bold" style="color: ${k.SisaHariED <= 0 ? 'var(--danger-red)' : 'var(--warning-amber)'};">
+                            ${k.TanggalKadaluwarsaFmt}
+                        </span>
+                        <div class="small text-muted" style="font-size: 0.72rem;">
+                            Alasan: <strong>${k.AlasanPenarikan}</strong>
+                        </div>
+                    </td>
+                    <td>
+                        <strong class="text-danger">${k.JumlahDitarik} Unit</strong>
+                    </td>
+                    <td>
+                        <strong style="color: var(--text-heading);">Rp ${k.EstimasiKerugian.toLocaleString('id-ID')}</strong>
+                    </td>
+                    <td>
+                        ${k.IsBisaRetur ? 
+                            `<span class="badge bg-success-subtle text-success border"><i class="bi bi-check-circle me-1"></i>Memenuhi Syarat Retur PBF</span>` : 
+                            `<span class="badge bg-danger-subtle text-danger border" title="Distributor menolak retur jika obat sudah melewati masa kedaluwarsa"><i class="bi bi-x-circle me-1"></i>Ditolak PBF (Sudah Expired)</span>`
+                        }
+                    </td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-2">
+                            <!-- TOMBOL RETUR: AKTIF JIKA BISA RETUR, TERKUNCI JIKA SUDAH EXPIRED -->
+                            ${k.IsBisaRetur ?
+                                `<button class="btn btn-sm btn-dark rounded-pill px-3" style="background: var(--brand-teal); border: none;" onclick="openModalRetur(${k.IdKarantina}, '${k.NomorBatch}', '${k.NamaObat}', '${k.NamaPemasok}', ${k.JumlahDitarik})">
+                                    <i class="bi bi-arrow-return-left me-1"></i> Retur PBF
+                                 </button>` :
+                                `<button class="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled title="Ditolak PBF: Batas waktu kedaluwarsa telah terlewati!">
+                                    <i class="bi bi-lock me-1"></i> Retur PBF
+                                 </button>`
+                            }
+
+                            <!-- TOMBOL MUSNAHKAN: AKTIF MERAH JIKA SUDAH EXPIRED, TERKUNCI JIKA MASIH BISA DIRETUR -->
+                            ${!k.IsBisaRetur ?
+                                `<button class="btn btn-sm btn-danger rounded-pill px-3" onclick="openModalMusnah(${k.IdKarantina}, '${k.NomorBatch}', '${k.NamaObat}', ${k.JumlahDitarik})">
+                                    <i class="bi bi-trash3 me-1"></i> Musnahkan Resmi
+                                 </button>` :
+                                `<button class="btn btn-sm btn-outline-secondary rounded-pill px-2" disabled title="Tidak perlu dimusnahkan karena masih bisa diretur untuk klaim ganti rugi">
+                                    Musnahkan
+                                 </button>`
+                            }
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 6. Update Info & Tombol Pagination
+            document.getElementById("karantinaPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} batch diisolasi`;
+            renderKarantinaPaginationUI(totalPages);
+        }
+
+        function renderKarantinaPaginationUI(totalPages) {
+            const controls = document.getElementById("karantinaPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentKarantinaPage === 1);
+            prev.onclick = () => { currentKarantinaPage--; runKarantinaPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentKarantinaPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentKarantinaPage = i; runKarantinaPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentKarantinaPage === totalPages);
+            next.onclick = () => { currentKarantinaPage++; runKarantinaPipeline(); };
+            controls.appendChild(next);
+        }
+
+        function onKarantinaSearch(val) { searchKarantina = val; currentKarantinaPage = 1; runKarantinaPipeline(); }
+        function onKarantinaKelayakanChange(val) { filterKelayakan = val; currentKarantinaPage = 1; runKarantinaPipeline(); }
+        function onKarantinaSortChange(val) { sortKarantina = val; currentKarantinaPage = 1; runKarantinaPipeline(); }
+        function onKarantinaPageSizeChange(val) { karantinaPageSize = parseInt(val) || 5; currentKarantinaPage = 1; runKarantinaPipeline(); }
+
+        // MODAL RETUR PBF
+        function openModalRetur(idKarantina, batchNo, namaObat, pbf, qty) {
+            document.getElementById("returIdKarantina").value = idKarantina;
+            document.getElementById("returBatchObat").innerText = `${batchNo} (${namaObat})`;
+            document.getElementById("returPbfNama").innerText = pbf;
+            document.getElementById("returQty").innerText = `${qty} Unit`;
+            document.getElementById("returNoSurat").value = `RET-${new Date().getFullYear()}/XI/${String(Math.floor(Math.random() * 900) + 100)}`;
+            new bootstrap.Modal(document.getElementById("modalReturPbf")).show();
+        }
+
+        async function handleKirimRetur(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById("returIdKarantina").value);
+            const noSurat = document.getElementById("returNoSurat").value;
+            const alasan = document.getElementById("returAlasan").value;
+
+            const response = await fetch(`/Admin/ProsesReturPbf?idKarantina=${id}&noSuratRetur=${encodeURIComponent(noSurat)}&alasanRetur=${encodeURIComponent(alasan)}`, {
+                method: 'POST'
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalReturPbf")).hide();
+                // Buka Lembar Cetak Surat Jalan Retur A4 Resmi di Tab Baru!
+                window.open(`/Admin/CetakSuratRetur?idKarantina=${id}`, '_blank');
+                PharmaAlert.success(res.pesan, "Retur Diterbitkan", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        // MODAL PEMUSNAHAN RESMI (BAP BPOM)
+        function openModalMusnah(idKarantina, batchNo, namaObat, qty) {
+            document.getElementById("musnahIdKarantina").value = idKarantina;
+            document.getElementById("musnahBatchObat").innerText = `${batchNo} (${namaObat})`;
+            document.getElementById("musnahQty").innerText = `${qty} Unit`;
+            document.getElementById("musnahNoBap").value = `BAP-BPOM/${new Date().getFullYear()}/XI/${String(Math.floor(Math.random() * 900) + 100)}`;
+            new bootstrap.Modal(document.getElementById("modalPemusnahanBap")).show();
+        }
+
+        async function handleKirimPemusnahan(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById("musnahIdKarantina").value);
+            const noBap = document.getElementById("musnahNoBap").value;
+            const saksi = document.getElementById("musnahSaksiApoteker").value;
+
+            const response = await fetch(`/Admin/ProsesPemusnahan?idKarantina=${id}&noBap=${encodeURIComponent(noBap)}&namaSaksiApoteker=${encodeURIComponent(saksi)}`, {
+                method: 'POST'
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalPemusnahanBap")).hide();
+                // Buka Lembar Berita Acara Pemusnahan BPOM A4 Resmi di Tab Baru!
+                window.open(`/Admin/CetakBapPemusnahan?idKarantina=${id}`, '_blank');
+                PharmaAlert.success(res.pesan, "BAP Disahkan", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        // Jalankan pipeline saat halaman dimuat
+        runKarantinaPipeline();
+    </script>
+}

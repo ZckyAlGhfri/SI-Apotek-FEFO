@@ -1,0 +1,406 @@
+@model PharmaSentinel.Models.ViewModels.KasirRiwayatShiftViewModel
+@{
+    ViewData["Title"] = "Riwayat Shift Kasir";
+    var namaKasirLengkap = User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name;
+}
+
+<!-- NAVBAR KASIR DENGAN STATUS ACTIVE DI MENU RIWAYAT -->
+<partial name="_NavbarKasir" model='@("Riwayat")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-receipt"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Riwayat Transaksi Shift Kasir</h4>
+                <p class="small m-0 text-muted">
+                    @(Model.IsShiftAktif 
+                        ? "Daftar seluruh nota penjualan yang Anda terbitkan pada sesi shift aktif saat ini (Database MySQL Live)." 
+                        : "Anda belum membuka sesi shift aktif atau sesi sebelumnya telah resmi ditutup.")
+                </p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (!Model.IsShiftAktif)
+            {
+                <a asp-controller="Kasir" asp-action="Index" class="btn btn-dark rounded-pill px-3 py-2 fw-bold btn-sm shadow-sm" style="background: var(--brand-teal); border: none;">
+                    <i class="bi bi-unlock-fill me-1"></i> Buka Shift Baru di POS
+                </a>
+            }
+            else
+            {
+                <button class="btn btn-outline-dark rounded-pill px-3 py-2 fw-bold btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTutupShift">
+                    <i class="bi bi-lock me-1"></i> Rekap Tutup Shift
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- 2. STAT RINGKASAN SHIFT DARI MYSQL -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white border" style="border-color: var(--border-subtle) !important;">
+                <small class="fw-bold" style="color: var(--text-muted);">Total Nota Diterbitkan</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--text-heading);">@Model.TotalNota <small class="fs-6 text-muted">Transaksi</small></h3>
+                <small class="text-success"><i class="bi bi-check-circle"></i> @(Model.IsShiftAktif ? "Tersimpan Sah di Sesi Aktif" : "Sesi Belum Dibuka")</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white border" style="border-color: var(--border-subtle) !important;">
+                <small class="fw-bold" style="color: var(--text-muted);">Akumulasi Omzet Shift</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--brand-teal);">Rp @Model.TotalOmzet.ToString("N0")</h3>
+                <small style="color: var(--text-muted);">Tunai & QRIS Terverifikasi</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white border" style="border-color: var(--border-subtle) !important;">
+                <small class="fw-bold" style="color: var(--text-muted);">Rata-rata Nilai Keranjang</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--text-heading);">
+                    Rp @(Model.TotalNota > 0 ? (Model.TotalOmzet / Model.TotalNota).ToString("N0") : "0")
+                </h3>
+                <small class="text-success"><i class="bi bi-graph-up-arrow"></i> Efisiensi Pelayanan Meja Kasir</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. CARD TABEL + UNIFIED COMMAND TOOLBAR -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        
+        <!-- TOOLBAR TERPADU (LIVE SEARCH + FILTER BATCH TYPE + SORT PRESETS) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="trxSearchInput" placeholder="Cari No. Faktur, nama obat, atau batch..." oninput="onTrxSearch(this.value)">
+                </div>
+            </div>
+
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="trxTypeFilter" onchange="onTrxTypeChange(this.value)">
+                    <option value="">Semua Transaksi</option>
+                    <option value="split">Hanya Split-Batch FEFO</option>
+                    <option value="single">Batch Tunggal</option>
+                </select>
+            </div>
+
+            <div class="col-md-4 col-6">
+                <select class="form-select" id="trxSortSelect" onchange="onTrxSortChange(this.value)">
+                    <option value="time_desc">🟢 Waktu Transaksi: Paling Baru (Default)</option>
+                    <option value="time_asc">⚪ Waktu Transaksi: Paling Awal</option>
+                    <option value="total_desc">⚪ Total Belanja: Terbesar</option>
+                    <option value="total_asc">⚪ Total Belanja: Terkecil</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DATA TRANSAKSI -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>No. Faktur</th>
+                        <th>Waktu Transaksi</th>
+                        <th>Rincian Item & Batch FEFO Terpotong</th>
+                        <th>Total Pembayaran</th>
+                        <th class="text-center">Aksi Struk</th>
+                    </tr>
+                </thead>
+                <tbody id="tableTrxBody" style="font-size: 0.86rem;">
+                    <!-- Diinjeksi via JavaScript Pipeline -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="trxPageSizeSelect" onchange="onTrxPageSizeChange(this.value)">
+                    <option value="5" selected>5 nota per halaman</option>
+                    <option value="10">10 nota per halaman</option>
+                    <option value="15">15 nota per halaman</option>
+                </select>
+            </div>
+
+            <small class="text-muted fw-bold" id="trxPaginationInfo">Memuat transaksi...</small>
+
+            <ul class="pagination-cockpit m-0" id="trxPaginationControls"></ul>
+        </div>
+
+    </div>
+</div>
+
+<!-- MODAL SERAH TERIMA TUTUP SHIFT NYATA (BLIND CLOSE) -->
+<div class="modal fade" id="modalTutupShift" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-safe2 text-teal me-2" style="color: var(--brand-teal);"></i>Serah Terima Tutup Shift Kasir</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Silakan hitung fisik uang kertas dan koin di laci kasir secara teliti <strong>(Blind Close)</strong>. Data akan diverifikasi oleh Supervisor.</p>
+                
+                <div class="p-3 rounded-3 bg-light border mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Modal Awal Kasir:</span>
+                        <strong style="color: var(--text-heading);">Rp @Model.ModalAwalAktif.ToString("N0")</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>Kasir Bertugas:</span>
+                        <strong style="color: var(--brand-teal);">@namaKasirLengkap</strong>
+                    </div>
+                </div>
+
+                <form onsubmit="handleKirimTutupShift(event)">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold" style="color: var(--text-heading);">Total Fisik Uang di Laci (Rp)</label>
+                        <input type="number" class="form-control rounded-pill px-3 py-2" id="inputFisikLaci" placeholder="Contoh: 134500" required min="0">
+                        <small class="text-muted" style="font-size: 0.72rem;">Masukkan akumulasi seluruh uang fisik (termasuk modal awal uang kembalian).</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold" style="color: var(--text-heading);">Catatan Serah Terima (Opsional)</label>
+                        <textarea class="form-control rounded-3" id="inputCatatanKasir" rows="2" placeholder="Catatan kondisi shift atau selisih jika diketahui..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100 py-3 rounded-pill fw-bold" style="background: var(--brand-teal); border: none;">
+                        <i class="bi bi-check2-circle me-1"></i> Kirim Rekapitulasi & Kunci Shift
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL CETAK ULANG THERMAL RECEIPT -->
+<div class="modal fade" id="modalReprint" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h6 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-printer text-teal me-2" style="color: var(--brand-teal);"></i>Pratinjau Struk Kasir</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="p-3 rounded text-center small" style="background:#ffffff; border: 1px dashed #cbd5e1; font-family: monospace;">
+                    <h6 class="fw-bold m-0">APOTEK PHARMASENTINEL</h6>
+                    <small>Jl. Raya Purwakarta No. 42</small><br>
+                    <small>Telp: (0264) 822-1900</small>
+                    <div class="border-top border-bottom my-2 py-1 text-start" style="font-size: 0.72rem;">
+                        No. Nota : <span id="reprintFaktur">-</span><br>
+                        Kasir    : @namaKasirLengkap<br>
+                        Waktu    : <span id="reprintWaktu">-</span>
+                    </div>
+
+                    <div id="reprintItemsContainer" class="border-top border-bottom py-2 text-start mb-2" style="font-size: 0.72rem;"></div>
+
+                    <div class="pt-1 text-start" style="font-size: 0.75rem;">
+                        <div class="d-flex justify-content-between">
+                            <span>TOTAL:</span>
+                            <strong id="reprintTotal">-</strong>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted" style="font-size: 0.7rem;">
+                            <span>Status:</span>
+                            <span class="text-success fw-bold">LUNAS (ACID)</span>
+                        </div>
+                    </div>
+
+                    <div class="border-top mt-3 pt-2 text-muted" style="font-size: 0.68rem;">
+                        Terima Kasih Atas Kunjungan Anda<br>
+                        Semoga Lekas Sembuh<br>
+                        *Stok terpotong sah via FEFO Engine*
+                    </div>
+                </div>
+
+                <button class="btn btn-dark w-100 rounded-pill mt-3 py-2 fw-bold" style="background: var(--brand-teal); border: none;" onclick="cetakStrukFisik()">
+                    <i class="bi bi-printer-fill me-1"></i> Cetak ke Printer Kasir (Thermal)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const IS_SHIFT_AKTIF = @(Model.IsShiftAktif ? "true" : "false");
+        const RAW_TRANSACTIONS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DaftarTransaksi));
+
+        let searchTrx = "";
+        let filterTrxType = "";
+        let sortTrx = "time_desc";
+        let currentTrxPage = 1;
+        let trxPageSize = 5;
+
+        function runTrxPipeline() {
+            let result = RAW_TRANSACTIONS.filter(t => {
+                const q = searchTrx.toLowerCase();
+                const matchFaktur = t.NoFaktur.toLowerCase().includes(q);
+                const matchItem = t.Items.some(i => i.NamaObat.toLowerCase().includes(q) || i.NoBatch.toLowerCase().includes(q));
+                return matchFaktur || matchItem;
+            });
+
+            if (filterTrxType === "split") {
+                result = result.filter(t => t.IsSplit);
+            } else if (filterTrxType === "single") {
+                result = result.filter(t => !t.IsSplit);
+            }
+
+            result.sort((a, b) => {
+                switch (sortTrx) {
+                    case "time_desc": return new Date(b.WaktuIso) - new Date(a.WaktuIso);
+                    case "time_asc": return new Date(a.WaktuIso) - new Date(b.WaktuIso);
+                    case "total_desc": return b.TotalBayar - a.TotalBayar;
+                    case "total_asc": return a.TotalBayar - b.TotalBayar;
+                    default: return 0;
+                }
+            });
+
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / trxPageSize) || 1;
+            currentTrxPage = Math.max(1, Math.min(currentTrxPage, totalPages));
+
+            const startIdx = (currentTrxPage - 1) * trxPageSize;
+            const endIdx = Math.min(startIdx + trxPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            const tbody = document.getElementById("tableTrxBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                const emptyMsg = !IS_SHIFT_AKTIF 
+                    ? "Sesi shift belum dibuka (atau shift sebelumnya telah resmi ditutup). Silakan buka shift baru di Kasir POS." 
+                    : "Belum ada transaksi penjualan pada sesi shift aktif ini.";
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-receipt fs-3 d-block mb-1"></i>${emptyMsg}</td></tr>`;
+                document.getElementById("trxPaginationInfo").innerText = "0 transaksi ditemukan";
+                document.getElementById("trxPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(trx => {
+                let itemsHTML = "";
+                trx.Items.forEach(it => {
+                    itemsHTML += `
+                        <div class="mb-1">
+                            <strong style="color: var(--text-heading);">${it.NamaObat}</strong>
+                            <span class="badge bg-light text-dark border ms-1">${it.Jumlah} Unit</span>
+                            <small class="text-muted d-block" style="font-size: 0.72rem;">
+                                <i class="bi bi-box-arrow-right text-success"></i> Batch: <code>${it.NoBatch}</code> (ED: ${it.Ed})
+                            </small>
+                        </div>
+                    `;
+                });
+
+                const badgeSplit = trx.IsSplit ? '<span class="fefo-split-tag ms-1"><i class="bi bi-diagram-2"></i> SPLIT-BATCH</span>' : '<span class="badge bg-light text-dark ms-1" style="font-size: 0.65rem;">Batch Tunggal</span>';
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>
+                        <code>${trx.NoFaktur}</code>
+                        ${badgeSplit}
+                    </td>
+                    <td style="color: var(--text-muted);">${trx.WaktuFmt}</td>
+                    <td>${itemsHTML}</td>
+                    <td><strong style="color: var(--brand-teal);">Rp ${trx.TotalBayar.toLocaleString('id-ID')}</strong></td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-dark rounded-pill px-3" onclick="openReprintModal('${trx.NoFaktur}')">
+                            <i class="bi bi-printer me-1"></i> Cetak Ulang
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById("trxPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} transaksi shift`;
+            renderTrxPaginationUI(totalPages);
+        }
+
+        function renderTrxPaginationUI(totalPages) {
+            const controls = document.getElementById("trxPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentTrxPage === 1);
+            prev.onclick = () => { currentTrxPage--; runTrxPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentTrxPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentTrxPage = i; runTrxPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentTrxPage === totalPages);
+            next.onclick = () => { currentTrxPage++; runTrxPipeline(); };
+            controls.appendChild(next);
+        }
+
+        function onTrxSearch(val) { searchTrx = val; currentTrxPage = 1; runTrxPipeline(); }
+        function onTrxTypeChange(val) { filterTrxType = val; currentTrxPage = 1; runTrxPipeline(); }
+        function onTrxSortChange(val) { sortTrx = val; currentTrxPage = 1; runTrxPipeline(); }
+        function onTrxPageSizeChange(val) { trxPageSize = parseInt(val) || 5; currentTrxPage = 1; runTrxPipeline(); }
+
+        function openReprintModal(faktur) {
+            const trx = RAW_TRANSACTIONS.find(t => t.NoFaktur === faktur);
+            if (!trx) return;
+
+            document.getElementById('reprintFaktur').innerText = trx.NoFaktur;
+            document.getElementById('reprintTotal').innerText = "Rp " + trx.TotalBayar.toLocaleString('id-ID');
+            document.getElementById('reprintWaktu').innerText = trx.WaktuFull;
+
+            const itemsContainer = document.getElementById('reprintItemsContainer');
+            itemsContainer.innerHTML = "";
+            trx.Items.forEach(it => {
+                itemsContainer.innerHTML += `
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>${it.NamaObat} (${it.Jumlah}x)</span>
+                        <span>Rp ${it.Subtotal.toLocaleString('id-ID')}</span>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.65rem;">Batch: ${it.NoBatch} (ED: ${it.Ed})</div>
+                `;
+            });
+
+            new bootstrap.Modal(document.getElementById('modalReprint')).show();
+        }
+
+        async function handleKirimTutupShift(e) {
+            e.preventDefault();
+            const uangFisik = parseFloat(document.getElementById("inputFisikLaci").value);
+            const catatan = document.getElementById("inputCatatanKasir").value;
+
+            const response = await fetch('/Kasir/ProsesTutupShift', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ TotalFisikLaci: uangFisik, Catatan: catatan })
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalTutupShift")).hide();
+                PharmaAlert.success(res.pesan, "Tutup Shift Berhasil", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        function cetakStrukFisik() {
+            const faktur = document.getElementById('reprintFaktur').innerText;
+            const trx = RAW_TRANSACTIONS.find(t => t.NoFaktur === faktur);
+            if (trx) {
+                window.open('/Kasir/CetakStruk?idPenjualan=' + trx.Id, '_blank');
+            }
+        }
+
+        runTrxPipeline();
+    </script>
+}

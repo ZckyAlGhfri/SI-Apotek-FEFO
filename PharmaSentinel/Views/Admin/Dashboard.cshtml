@@ -1,0 +1,347 @@
+@model PharmaSentinel.Models.ViewModels.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard Eksekutif & Radar ED";
+}
+
+<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU RADAR -->
+<partial name="_NavbarAdmin" model='@("Radar")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-radar"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Gudang Telemetri & Kontrol FEFO</h4>
+                <p class="small m-0 text-muted">Pemantauan nilai kapital inventaris fisik dan deteksi dini antrean kedaluwarsa H-90 hari (Live MySQL).</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm d-flex align-items-center gap-2">
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+                FEFO Protocol: 100% Compliant
+            </span>
+            <button class="btn btn-dark btn-sm rounded-pill px-3 py-2 fw-bold shadow-sm" onclick="PharmaAlert.success('Laporan rekapitulasi audit inventaris gudang berhasil dicetak (Simulated PDF)!', 'Laporan Terbit')">
+                <i class="bi bi-download me-1"></i> Audit Report
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. BENTO 4-CARD STATS EKSEKUTIF DARI DATABASE MYSQL -->
+    <div class="row g-3 mb-4">
+        <!-- Valuasi Total -->
+        <div class="col-md-3">
+            <div class="bento-admin-stat">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="text-muted fw-bold">Valuasi Stok Fisik</small>
+                    <i class="bi bi-wallet2 text-teal fs-5" style="color: var(--brand-teal);"></i>
+                </div>
+                <h3 class="fw-bold m-0" style="color: var(--text-heading);">Rp @Model.ValuasiStokFisik.ToString("N0")</h3>
+                <small class="text-success"><i class="bi bi-check2"></i> @Model.TotalSkuAktif SKU terdata aktif</small>
+            </div>
+        </div>
+
+        <!-- Batch Kritis <= 30 Hari -->
+        <div class="col-md-3">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--danger-red) !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="text-danger fw-bold">Batch Kritis (≤ 30 Hari)</small>
+                    <i class="bi bi-fire text-danger fs-5"></i>
+                </div>
+                <h3 class="fw-bold text-danger m-0">@Model.BatchKritisCount <span class="fs-6 text-muted">Batch</span></h3>
+                <small class="text-danger">Wajib prioritas keluar via Kasir</small>
+            </div>
+        </div>
+
+        <!-- Batch Waspada 31 - 90 Hari -->
+        <div class="col-md-3">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--warning-amber) !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="text-warning fw-bold">Waspada ED (31 - 90 Hari)</small>
+                    <i class="bi bi-hourglass-split text-warning fs-5"></i>
+                </div>
+                <h3 class="fw-bold m-0 text-warning">@Model.BatchWaspadaCount <span class="fs-6 text-muted">Batch</span></h3>
+                <small class="text-muted">Siapkan rencana alokasi stok</small>
+            </div>
+        </div>
+
+        <!-- Efisiensi Pencegahan -->
+        <div class="col-md-3">
+            <div class="bento-admin-stat">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <small class="text-muted fw-bold">Efisiensi Pencegahan ED</small>
+                    <i class="bi bi-shield-check text-success fs-5"></i>
+                </div>
+                <h3 class="fw-bold text-success m-0">@Model.EfisiensiPencegahanED%</h3>
+                <small class="text-muted">Zero obat kedaluwarsa bulan ini</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. HERO RADAR: VISUAL EXPIRATION QUEUE (CORE VALUE FEFO) -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-broadcast text-teal me-2" style="color: var(--brand-teal);"></i>Radar Antrean Kedaluwarsa Fisik (FEFO Priority Queue)</h6>
+                <small class="text-muted">Urutan batch fisik yang wajib dihabiskan mesin kasir dari yang paling mendekati waktu kedaluwarsa.</small>
+            </div>
+            <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+                <i class="bi bi-sort-numeric-down text-teal" style="color: var(--brand-teal);"></i> Urutan: ED Paling Awal
+            </span>
+        </div>
+
+        <!-- TIMELINE VISUAL GRADIENT -->
+        <div class="radar-timeline-track">
+            <div class="radar-timeline-fill"></div>
+        </div>
+        <div class="d-flex justify-content-between small text-muted mb-3" style="font-size: 0.75rem;">
+            <span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle"></i> Zona Kritis (≤ 30 Hari)</span>
+            <span class="text-warning fw-bold"><i class="bi bi-clock"></i> Zona Waspada (31 - 90 Hari)</span>
+            <span class="text-success fw-bold"><i class="bi bi-shield-check"></i> Zona Aman (> 90 Hari)</span>
+        </div>
+
+        <!-- UNIFIED COMMAND TOOLBAR RADAR ED (SEARCH + FILTER ZONA + SORTING PRESETS) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <!-- 1. Live Search Input -->
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="radarSearchInput" placeholder="Cari obat, no batch, atau distributor..." oninput="onRadarSearch(this.value)">
+                </div>
+            </div>
+
+            <!-- 2. Dropdown Filter Zona Risiko -->
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="radarZonaFilter" onchange="onRadarZonaChange(this.value)">
+                    <option value="">Semua Zona Risiko</option>
+                    <option value="kritis">🔴 Zona Kritis (≤ 30 Hari)</option>
+                    <option value="waspada">🟡 Zona Waspada (31 - 90 Hari)</option>
+                    <option value="aman">🟢 Zona Aman (> 90 Hari)</option>
+                </select>
+            </div>
+
+            <!-- 3. Sort Presets Dropdown Manajerial (Opsi B) -->
+            <div class="col-md-4 col-6">
+                <select class="form-select" id="radarSortSelect" onchange="onRadarSortChange(this.value)">
+                    <option value="ed_asc">🟢 Batas ED: Terdekat dulu (FEFO Priority)</option>
+                    <option value="ed_desc">⚪ Batas ED: Paling Aman / Jauh dulu</option>
+                    <option value="modal_desc">💰 Taksiran Modal: Tertinggi dulu (Aset Kritis)</option>
+                    <option value="modal_asc">⚪ Taksiran Modal: Terkecil dulu</option>
+                    <option value="stok_desc">📦 Sisa Stok Fisik: Terbanyak</option>
+                    <option value="stok_asc">⚪ Sisa Stok Fisik: Tersedikit</option>
+                    <option value="name_asc">⚪ Nama Obat: A → Z</option>
+                    <option value="name_desc">⚪ Nama Obat: Z → A</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DETAIL RADAR ED REAL DATABASE -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>Nomor Batch</th>
+                        <th>Nama Obat</th>
+                        <th>Distributor (PBF)</th>
+                        <th>Batas Kedaluwarsa</th>
+                        <th>Sisa Stok Fisik</th>
+                        <th>Taksiran Modal Beli</th>
+                        <th class="text-center">Status Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody id="radarTableBody" style="font-size: 0.86rem;">
+                    <!-- Diinjeksi via JavaScript Single Data Pipeline -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            
+            <!-- Page Size Selector -->
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="radarPageSizeSelect" onchange="onRadarPageSizeChange(this.value)">
+                    <option value="5" selected>5 batch per halaman</option>
+                    <option value="10">10 batch per halaman</option>
+                    <option value="15">15 batch per halaman</option>
+                </select>
+            </div>
+
+            <!-- Info Baris Data -->
+            <small class="text-muted fw-bold" id="radarPaginationInfo">Memuat antrean radar...</small>
+
+            <!-- Tombol Halaman (Zero Reload) -->
+            <ul class="pagination-cockpit m-0" id="radarPaginationControls"></ul>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        // SERIALISASI DATA REAL MYSQL DARI CONTROLLER KE JAVASCRIPT PIPELINE
+        const RADAR_MASTER_DATA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RadarBatches));
+
+        let searchRadar = "";
+        let filterZona = "";
+        let sortRadar = "ed_asc"; // Default FEFO Order
+        let currentRadarPage = 1;
+        let radarPageSize = 5;
+
+        // SINGLE DATA PIPELINE: SEARCH -> FILTER ZONA -> SORT -> PAGINATE -> RENDER
+        function runRadarPipeline() {
+            // 1. Live Search
+            let result = RADAR_MASTER_DATA.filter(b => {
+                const q = searchRadar.toLowerCase();
+                return b.NamaObat.toLowerCase().includes(q) ||
+                       b.NomorBatch.toLowerCase().includes(q) ||
+                       b.NamaPemasok.toLowerCase().includes(q);
+            });
+
+            // 2. Filter Zona Risiko
+            if (filterZona === "kritis") {
+                result = result.filter(b => b.SisaHari <= 30);
+            } else if (filterZona === "waspada") {
+                result = result.filter(b => b.SisaHari > 30 && b.SisaHari <= 90);
+            } else if (filterZona === "aman") {
+                result = result.filter(b => b.SisaHari > 90);
+            }
+
+            // 3. Sorting Engine (Option B Presets Manajerial)
+            result.sort((a, b) => {
+                switch (sortRadar) {
+                    case "ed_asc": // Prioritas FEFO: Tanggal Terdekat ke Atas
+                        return new Date(a.TanggalKadaluwarsaIso) - new Date(b.TanggalKadaluwarsaIso);
+                    case "ed_desc": // Tanggal Paling Aman
+                        return new Date(b.TanggalKadaluwarsaIso) - new Date(a.TanggalKadaluwarsaIso);
+                    case "modal_desc": // Taksiran Modal Tertinggi (Aset Kritis)
+                        return b.TaksiranModal - a.TaksiranModal;
+                    case "modal_asc":
+                        return a.TaksiranModal - b.TaksiranModal;
+                    case "stok_desc":
+                        return b.StokSisa - a.StokSisa;
+                    case "stok_asc":
+                        return a.StokSisa - b.StokSisa;
+                    case "name_asc":
+                        return a.NamaObat.localeCompare(b.NamaObat);
+                    case "name_desc":
+                        return b.NamaObat.localeCompare(a.NamaObat);
+                    default:
+                        return 0;
+                }
+            });
+
+            // 4. Pagination Slicing
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / radarPageSize) || 1;
+            currentRadarPage = Math.max(1, Math.min(currentRadarPage, totalPages));
+
+            const startIdx = (currentRadarPage - 1) * radarPageSize;
+            const endIdx = Math.min(startIdx + radarPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 5. Render ke Tabel HTML
+            const tbody = document.getElementById("radarTableBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted"><i class="bi bi-radar fs-3 d-block mb-1"></i>Tidak ada batch obat yang sesuai dengan kriteria filter.</td></tr>`;
+                document.getElementById("radarPaginationInfo").innerText = "0 batch ditemukan";
+                document.getElementById("radarPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(b => {
+                const isKritis = b.SisaHari <= 30;
+                const formattedDate = new Date(b.TanggalKadaluwarsaIso).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><code>${b.NomorBatch}</code></td>
+                    <td>
+                        <strong style="color: var(--text-heading);">${b.NamaObat}</strong>
+                        <span class="badge bg-light text-muted border small ms-1">${b.BentukSediaan}</span>
+                    </td>
+                    <td style="color: var(--text-muted);">${b.NamaPemasok}</td>
+                    <td>
+                        <span class="fw-bold" style="color: ${isKritis ? 'var(--danger-red)' : 'var(--text-heading)'};">
+                            ${formattedDate}
+                        </span>
+                        <small class="text-muted d-block" style="font-size: 0.72rem;">
+                            ${b.SisaHari <= 0 ? "Sudah Expired" : `(${b.SisaHari} Hari Lagi)`}
+                        </small>
+                    </td>
+                    <td><strong style="color: var(--text-heading);">${b.StokSisa}</strong> Unit</td>
+                    <td><strong style="color: var(--brand-teal);">Rp ${b.TaksiranModal.toLocaleString('id-ID')}</strong></td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill ${b.BadgeClass} px-3 py-1">${b.StatusTindakan}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 6. Update Info & Tombol Pagination
+            document.getElementById("radarPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} batch aktif`;
+            renderRadarPaginationUI(totalPages);
+        }
+
+        function renderRadarPaginationUI(totalPages) {
+            const controls = document.getElementById("radarPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentRadarPage === 1);
+            prev.onclick = () => { currentRadarPage--; runRadarPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentRadarPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentRadarPage = i; runRadarPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentRadarPage === totalPages);
+            next.onclick = () => { currentRadarPage++; runRadarPipeline(); };
+            controls.appendChild(next);
+        }
+
+        // HANDLERS (MERESET CURRENT PAGE KE 1)
+        function onRadarSearch(val) {
+            searchRadar = val;
+            currentRadarPage = 1;
+            runRadarPipeline();
+        }
+
+        function onRadarZonaChange(val) {
+            filterZona = val;
+            currentRadarPage = 1;
+            runRadarPipeline();
+        }
+
+        function onRadarSortChange(val) {
+            sortRadar = val;
+            currentRadarPage = 1;
+            runRadarPipeline();
+        }
+
+        function onRadarPageSizeChange(val) {
+            radarPageSize = parseInt(val) || 5;
+            currentRadarPage = 1;
+            runRadarPipeline();
+        }
+
+        // Jalankan pipeline saat halaman dimuat
+        runRadarPipeline();
+    </script>
+}

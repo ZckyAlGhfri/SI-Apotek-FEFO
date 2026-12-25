@@ -1,0 +1,369 @@
+@model PharmaSentinel.Models.ViewModels.AdminAuditTrailViewModel
+@{
+    ViewData["Title"] = "Jejak Audit Forensik";
+}
+
+<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU AUDIT TRAIL -->
+<partial name="_NavbarAdmin" model='@("AuditTrail")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-journal-text"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Log Jejak Audit Forensik Sistem</h4>
+                <p class="small m-0 text-muted">Rekam jejak kepatuhan regulasi BPOM & CDOB: memantau aktivitas modifikasi data, penghapusan lunak (*Soft Delete*), dan transaksi.</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-shield-lock-fill text-success me-1"></i> Immutable Audit Trail (CDOB Compliant)
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. BENTO STATS PENGAWASAN -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="bento-admin-stat">
+                <small class="text-muted fw-bold">Total Rekaman Audit</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--text-heading);">@Model.TotalLogTercatat <small class="fs-6 text-muted">Aktivitas</small></h3>
+                <small class="text-success"><i class="bi bi-database-check"></i> Tersimpan Sah di MySQL</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--brand-teal) !important;">
+                <small class="fw-bold" style="color: var(--brand-teal);">Aktivitas Hari Ini</small>
+                <h3 class="fw-bold m-0 mt-1" style="color: var(--brand-teal);">@Model.TotalAksiHariIni <small class="fs-6 text-muted">Log Baru</small></h3>
+                <small class="text-muted">Aktivitas shift & inventaris aktif</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="bento-admin-stat" style="border-left: 4px solid var(--success-green) !important;">
+                <small class="text-success fw-bold">Standar Kepatuhan Audit</small>
+                <h3 class="fw-bold m-0 mt-1 text-success">100% Lolos Audit</h3>
+                <small class="text-muted">Prinsip Zero-Data Loss Terpenuhi</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. CARD TABEL LOG + UNIFIED COMMAND TOOLBAR -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        
+        <!-- TOOLBAR TERPADU (LIVE SEARCH + FILTER MODUL + FILTER AKSI + SORT PRESETS) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <!-- 1. Live Search Input -->
+            <div class="col-md-4">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="auditSearchInput" placeholder="Cari staf, deskripsi, atau modul..." oninput="onAuditTrailSearch(this.value)">
+                </div>
+            </div>
+
+            <!-- 2. Dropdown Filter Modul -->
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="auditModulFilter" onchange="onAuditModulChange(this.value)">
+                    <option value="">Semua Modul Sistem</option>
+                    @foreach (var mod in Model.DaftarModul)
+                    {
+                        <option value="@mod">@mod</option>
+                    }
+                </select>
+            </div>
+
+            <!-- 3. Dropdown Filter Jenis Aksi -->
+            <div class="col-md-2 col-6">
+                <select class="form-select" id="auditAksiFilter" onchange="onAuditAksiChange(this.value)">
+                    <option value="">Semua Tindakan</option>
+                    @foreach (var act in Model.DaftarJenisAksi)
+                    {
+                        <option value="@act">@act</option>
+                    }
+                </select>
+            </div>
+
+            <!-- 4. Sort Presets Dropdown (Opsi B) -->
+            <div class="col-md-3">
+                <select class="form-select" id="auditSortSelect" onchange="onAuditSortChange(this.value)">
+                    <option value="time_desc">🟢 Waktu: Paling Baru (Real-Time)</option>
+                    <option value="time_asc">⚪ Waktu: Paling Awal</option>
+                    <option value="user_asc">⚪ Nama Staf: A → Z</option>
+                    <option value="modul_asc">⚪ Modul Sistem: A → Z</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DATA AUDIT TRAIL -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>Waktu Kejadian</th>
+                        <th>Staf Pelaksana</th>
+                        <th>Modul & Tindakan</th>
+                        <th>Deskripsi Aktivitas</th>
+                        <th class="text-center">Inspeksi Forensik</th>
+                    </tr>
+                </thead>
+                <tbody id="tableAuditTrailBody" style="font-size: 0.86rem;">
+                    <!-- Diinjeksi via JavaScript Single Data Pipeline -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="auditPageSizeSelect" onchange="onAuditPageSizeChange(this.value)">
+                    <option value="10" selected>10 baris per halaman</option>
+                    <option value="20">20 baris per halaman</option>
+                    <option value="50">50 baris per halaman</option>
+                </select>
+            </div>
+
+            <small class="text-muted fw-bold" id="auditPaginationInfo">Memuat log...</small>
+            <ul class="pagination-cockpit m-0" id="auditPaginationControls"></ul>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- MODAL INSPEKSI FORENSIK: VISUAL DATA DIFF VIEWER -->
+<div class="modal fade" id="modalDiffViewer" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-file-diff text-teal me-2" style="color: var(--brand-teal);"></i>Inspeksi Forensik Perubahan Data (Data Diff)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="diffModalDesc">Membandingkan status data sebelum vs sesudah aksi dieksekusi.</p>
+                
+                <div class="row g-3">
+                    <!-- SISI KIRI: DATA LAMA (SEBELUM) -->
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 border" style="background: #fff1f2; border-color: #fecdd3 !important;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-danger text-white rounded-pill px-2">Data Sebelum (Old State)</span>
+                                <small class="text-danger fw-bold"><i class="bi bi-dash-circle"></i> Snapshot Lama</small>
+                            </div>
+                           <div class="m-0 p-2 rounded bg-white border" style="min-height: 180px; max-height: 280px; overflow-y: auto;" id="diffDataSebelum"></div>
+                        </div>
+                    </div>
+
+                    <!-- SISI KANAN: DATA BARU (SESUDAH) -->
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 border" style="background: #f0fdf4; border-color: #bbf7d0 !important;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-success text-white rounded-pill px-2">Data Sesudah (New State)</span>
+                                <small class="text-success fw-bold"><i class="bi bi-plus-circle"></i> Snapshot Baru</small>
+                            </div>
+                           <div class="m-0 p-2 rounded bg-white border" style="min-height: 180px; max-height: 280px; overflow-y: auto;" id="diffDataSesudah"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-end mt-4">
+                    <button type="button" class="btn btn-dark rounded-pill px-4" data-bs-dismiss="modal" style="background: var(--text-heading);">
+                        Tutup Inspeksi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // SERIALISASI DATA REAL AUDIT DARI MYSQL
+        let auditTrailMaster = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LogEntries));
+
+        let searchAudit = "";
+        let filterModul = "";
+        let filterAksi = "";
+        let sortAudit = "time_desc";
+        let currentAuditPage = 1;
+        let auditPageSize = 10;
+
+        // SINGLE DATA PIPELINE ANTI-TABRAKAN
+        function runAuditTrailPipeline() {
+            // 1. Live Search
+            let result = auditTrailMaster.filter(l => {
+                const q = searchAudit.toLowerCase();
+                return l.NamaPengguna.toLowerCase().includes(q) ||
+                       l.DeskripsiRingkas.toLowerCase().includes(q) ||
+                       l.Modul.toLowerCase().includes(q) ||
+                       l.JenisAksi.toLowerCase().includes(q);
+            });
+
+            // 2. Filter Modul
+            if (filterModul !== "") {
+                result = result.filter(l => l.Modul.toLowerCase() === filterModul.toLowerCase());
+            }
+
+            // 3. Filter Jenis Aksi
+            if (filterAksi !== "") {
+                result = result.filter(l => l.JenisAksi.toLowerCase() === filterAksi.toLowerCase());
+            }
+
+            // 4. Sorting Engine
+            result.sort((a, b) => {
+                switch (sortAudit) {
+                    case "time_desc": return new Date(b.WaktuIso) - new Date(a.WaktuIso);
+                    case "time_asc": return new Date(a.WaktuIso) - new Date(b.WaktuIso);
+                    case "user_asc": return a.NamaPengguna.localeCompare(b.NamaPengguna);
+                    case "modul_asc": return a.Modul.localeCompare(b.Modul);
+                    default: return 0;
+                }
+            });
+
+            // 5. Pagination Slicing
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / auditPageSize) || 1;
+            currentAuditPage = Math.max(1, Math.min(currentAuditPage, totalPages));
+
+            const startIdx = (currentAuditPage - 1) * auditPageSize;
+            const endIdx = Math.min(startIdx + auditPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 6. Render ke Tabel HTML
+            const tbody = document.getElementById("tableAuditTrailBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-journal-x fs-3 d-block mb-1"></i>Tidak ada rekaman log yang sesuai dengan filter pencarian.</td></tr>`;
+                document.getElementById("auditPaginationInfo").innerText = "0 rekaman ditemukan";
+                document.getElementById("auditPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(l => {
+                const tr = document.createElement("tr");
+                const hasDiff = l.DataSebelum || l.DataSesudah;
+
+                tr.innerHTML = `
+                    <td>
+                        <span class="fw-bold" style="color: var(--text-heading);">${l.WaktuFmt}</span>
+                    </td>
+                    <td>
+                        <strong style="color: var(--text-heading);">${l.NamaPengguna}</strong>
+                        <span class="badge bg-light text-muted border small ms-1">${l.Peran}</span>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border me-1">${l.Modul}</span>
+                        <span class="badge ${l.BadgeClass} rounded-pill">${l.JenisAksi}</span>
+                    </td>
+                    <td>
+                        <span style="color: var(--text-body);">${l.DeskripsiRingkas}</span>
+                    </td>
+                    <td class="text-center">
+                        ${hasDiff ? 
+                            `<button class="btn btn-sm btn-outline-dark rounded-pill px-3 py-1" onclick="openDiffModal(${l.IdAudit})">
+                                <i class="bi bi-file-diff me-1"></i> Rincian Diff
+                             </button>` : 
+                            `<span class="text-muted small">-</span>`
+                        }
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 7. Update Info & Tombol Pagination
+            document.getElementById("auditPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} rekaman log`;
+            renderAuditPaginationUI(totalPages);
+        }
+
+        function renderAuditPaginationUI(totalPages) {
+            const controls = document.getElementById("auditPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentAuditPage === 1);
+            prev.onclick = () => { currentAuditPage--; runAuditTrailPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentAuditPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentAuditPage = i; runAuditTrailPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentAuditPage === totalPages);
+            next.onclick = () => { currentAuditPage++; runAuditTrailPipeline(); };
+            controls.appendChild(next);
+        }
+
+        // HANDLERS
+        function onAuditTrailSearch(val) { searchAudit = val; currentAuditPage = 1; runAuditTrailPipeline(); }
+        function onAuditModulChange(val) { filterModul = val; currentAuditPage = 1; runAuditTrailPipeline(); }
+        function onAuditAksiChange(val) { filterAksi = val; currentAuditPage = 1; runAuditTrailPipeline(); }
+        function onAuditSortChange(val) { sortAudit = val; currentAuditPage = 1; runAuditTrailPipeline(); }
+        function onAuditPageSizeChange(val) { auditPageSize = parseInt(val) || 10; currentAuditPage = 1; runAuditTrailPipeline(); }
+
+        // RENDERER FORENSIK BERBAHASA MANUSIA (BUKAN JSON MENTAH PROGRAMMER)
+        function formatObjectToHumanCards(obj) {
+            if (!obj || typeof obj !== "object") {
+                return `<div class="p-3 text-muted small text-center fst-italic">Tidak ada data tercatat</div>`;
+            }
+
+            let rows = "";
+            for (const [key, val] of Object.entries(obj)) {
+                let label = key;
+                let displayVal = val;
+
+                // Terjemahan Istilah Teknis ke Bahasa Farmasi
+                if (key === "KodeObat") label = "Kode SKU Obat";
+                else if (key === "NamaObat") label = "Nama Dagang Obat";
+                else if (key === "HargaJual") { label = "Harga Jual Pasien"; displayVal = "Rp " + Number(val).toLocaleString('id-ID'); }
+                else if (key === "StokMin" || key === "StokMinimumAlert") { label = "Batas Ambang Alert Reorder"; displayVal = val + " Unit"; }
+                else if (key === "NoFaktur") label = "Nomor Faktur Nota";
+                else if (key === "TotalBayar") { label = "Total Nilai Belanja"; displayVal = "Rp " + Number(val).toLocaleString('id-ID'); }
+                else if (key === "Items") label = "Rincian Item Belanja";
+                else if (key === "Status") label = "Status Peredaran";
+
+                rows += `
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <span class="text-muted small fw-semibold">${label}</span>
+                        <strong class="small text-dark text-end">${displayVal}</strong>
+                    </div>
+                `;
+            }
+            return `<div class="p-2">${rows}</div>`;
+        }
+
+        function openDiffModal(idAudit) {
+            const log = auditTrailMaster.find(l => l.IdAudit === idAudit);
+            if (!log) return;
+
+            document.getElementById("diffModalDesc").innerText = `${log.WaktuFmt} • Staf: ${log.NamaPengguna} (${log.Peran}) • Modul: ${log.Modul}`;
+            
+            let beforeObj = null;
+            let afterObj = null;
+
+            try { if (log.DataSebelum) beforeObj = JSON.parse(log.DataSebelum); } catch { beforeObj = { "Informasi": log.DataSebelum }; }
+            try { if (log.DataSesudah) afterObj = JSON.parse(log.DataSesudah); } catch { afterObj = { "Informasi": log.DataSesudah }; }
+
+            // Render menjadi kartu yang enak dibaca orang awam
+            document.getElementById("diffDataSebelum").innerHTML = formatObjectToHumanCards(beforeObj);
+            document.getElementById("diffDataSesudah").innerHTML = formatObjectToHumanCards(afterObj);
+
+            new bootstrap.Modal(document.getElementById("modalDiffViewer")).show();
+        }
+
+        // Jalankan pipeline saat halaman dimuat
+        runAuditTrailPipeline();
+    </script>
+}

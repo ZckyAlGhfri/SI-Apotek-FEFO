@@ -1,0 +1,564 @@
+@model PharmaSentinel.Models.ViewModels.AdminPenerimaanBatchViewModel
+@{
+    ViewData["Title"] = "Penerimaan Logistik & Batch";
+}
+
+<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU BATCH -->
+<partial name="_NavbarAdmin" model='@("Batch")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-2">
+            <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                <i class="bi bi-box-seam"></i>
+            </div>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Penerimaan Logistik & Manajemen Batch</h4>
+                <p class="small m-0 text-muted">Registrasi fisik surat jalan PBF, audit ketelusuran mutasi stok, dan kontrol isolasi karantina (Live MySQL).</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-shield-check text-success me-1"></i> Auto-Sorting FEFO Enabled
+            </span>
+        </div>
+    </div>
+
+    <!-- 2. DUAL-PANE COCKPIT -->
+    <div class="row g-4">
+        
+        <!-- KOLOM KIRI: FORMULIR SURAT JALAN PBF (35% LAYAR) -->
+        <div class="col-xl-4 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+                <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                    <i class="bi bi-file-earmark-plus text-teal fs-5" style="color: var(--brand-teal);"></i>
+                    <h6 class="fw-bold m-0" style="color: var(--text-heading);">Formulir Surat Jalan PBF</h6>
+                </div>
+
+                <form onsubmit="handleSimpanBatch(event)">
+                    <!-- PILIH DISTRIBUTOR + QUICK ADD PBF -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold m-0" style="color: var(--text-heading);">Distributor / PBF</label>
+                            <button type="button" class="btn btn-link p-0 text-decoration-none small fw-bold" style="color: var(--brand-teal); font-size: 0.76rem;" data-bs-toggle="modal" data-bs-target="#modalQuickPBF">
+                                <i class="bi bi-plus-circle me-1"></i>+ PBF Baru
+                            </button>
+                        </div>
+                        <select class="form-select" required id="inputDistributor">
+                            <option value="">-- Pilih Instansi PBF --</option>
+                            @foreach (var pbf in Model.DaftarPemasok)
+                            {
+                                <option value="@pbf.Id">@pbf.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- NOMOR FAKTUR / SURAT JALAN -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold" style="color: var(--text-heading);">No. Surat Jalan / Faktur</label>
+                        <input type="text" class="form-control rounded-pill px-3" placeholder="Contoh: SJ-2026/KF/1089" required id="inputFaktur">
+                    </div>
+
+                    <hr class="my-3" style="border-color: var(--border-subtle);">
+
+                    <!-- PILIH OBAT -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold" style="color: var(--text-heading);">Pilih Master Katalog Obat</label>
+                        <select class="form-select" required id="inputObat">
+                            <option value="">-- Pilih Obat --</option>
+                            @foreach (var obat in Model.DaftarObat)
+                            {
+                                <option value="@obat.Id">@obat.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold" style="color: var(--text-heading);">Nomor Batch Pabrik</label>
+                            <input type="text" class="form-control rounded-pill px-3" placeholder="BTH-2026-X1" required id="inputBatchNo">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-danger">Batas Kedaluwarsa (ED)</label>
+                            <input type="date" class="form-control rounded-pill px-3 border-danger" required id="inputED">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-4">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold" style="color: var(--text-heading);">Kuantitas Masuk</label>
+                            <input type="number" class="form-control rounded-pill px-3" placeholder="Unit" min="1" required id="inputQty">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold" style="color: var(--text-heading);">Modal Beli (Rp)</label>
+                            <input type="number" class="form-control rounded-pill px-3" placeholder="Rp per unit" required id="inputModal">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100 py-3 rounded-pill fw-bold shadow-sm" style="background: var(--brand-teal); border: none;">
+                        <i class="bi bi-box-arrow-in-down me-1"></i> Masukkan ke Antrean FEFO
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- KOLOM KANAN: TOOLBAR LENGKAP & TABEL LOG BATCH (65% LAYAR) -->
+        <div class="col-xl-8 col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+                
+                <!-- TOOLBAR TERPADU (SEARCH + FILTER PBF + FILTER STATUS STOK + SORT PRESETS) -->
+                <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+                    <!-- 1. Live Search Input -->
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                            <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="batchSearchInput" placeholder="Cari obat, no batch, atau PBF..." oninput="onBatchSearch(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- 2. Dropdown Filter Ketersediaan Stok (Solusi Cerdas Logistik) -->
+                    <div class="col-md-3 col-6">
+                        <select class="form-select" id="batchStatusStokFilter" onchange="onBatchStatusStokChange(this.value)">
+                            <option value="">Semua Status Stok</option>
+                            <option value="aktif" selected>🟢 Hanya Batch Berstok (> 0)</option>
+                            <option value="habis">⚪ Batch Habis / Ditarik (0 Unit)</option>
+                        </select>
+                    </div>
+
+                    <!-- 3. Dropdown Filter PBF -->
+                    <div class="col-md-2 col-6">
+                        <select class="form-select" id="batchPbfFilter" onchange="onBatchPbfChange(this.value)">
+                            <option value="">Semua PBF</option>
+                            @foreach (var pbf in Model.DaftarPemasok)
+                            {
+                                <option value="@pbf.Text">@pbf.Text</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- 4. Sort Presets Dropdown (Opsi B) -->
+                    <div class="col-md-3">
+                        <select class="form-select" id="batchSortSelect" onchange="onBatchSortChange(this.value)">
+                            <option value="ed_asc">🟢 Batas ED: Terdekat (FEFO)</option>
+                            <option value="ed_desc">⚪ Batas ED: Paling Aman</option>
+                            <option value="in_desc">⚪ Tgl Masuk: Terbaru</option>
+                            <option value="in_asc">⚪ Tgl Masuk: Terlama</option>
+                            <option value="qty_desc">⚪ Sisa Stok: Terbanyak</option>
+                            <option value="qty_asc">⚪ Sisa Stok: Tersedikit</option>
+                            <option value="name_asc">⚪ Nama Obat: A → Z</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- TABEL DATA BATCH FISIK -->
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                                <th>No. Batch & Tgl Masuk</th>
+                                <th>Nama Obat & PBF</th>
+                                <th>Batas ED (FEFO)</th>
+                                <th>Sisa Stok Fisik</th>
+                                <th class="text-center">Aksi Logistik</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batchLogTableBody" style="font-size: 0.86rem;">
+                            <!-- Diinjeksi via JavaScript Single Data Pipeline -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <small class="text-muted fw-bold">Tampilkan:</small>
+                        <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="batchPageSizeSelect" onchange="onBatchPageSizeChange(this.value)">
+                            <option value="5" selected>5 batch per halaman</option>
+                            <option value="10">10 batch per halaman</option>
+                            <option value="15">15 batch per halaman</option>
+                        </select>
+                    </div>
+
+                    <small class="text-muted fw-bold" id="batchPaginationInfo">Memuat antrean...</small>
+                    <ul class="pagination-cockpit m-0" id="batchPaginationControls"></ul>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- MODAL 1: QUICK-ADD PBF BARU -->
+<div class="modal fade" id="modalQuickPBF" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-building-add text-teal me-2" style="color: var(--brand-teal);"></i>Daftarkan PBF Baru</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form onsubmit="handleQuickAddPBF(event)">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nama Perusahaan PBF</label>
+                        <input type="text" class="form-control rounded-pill px-3" required id="quickPbfName" placeholder="Contoh: PT. Anugrah Argon Medica">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">No. Telepon / Sales</label>
+                            <input type="text" class="form-control rounded-pill px-3" required id="quickPbfTelp" placeholder="(021) 7890-xxxx">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Alamat Gudang</label>
+                            <input type="text" class="form-control rounded-pill px-3" required id="quickPbfAlamat" placeholder="Kota / Wilayah">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 py-2 rounded-pill fw-bold" style="background: var(--brand-teal); border: none;">
+                        Simpan & Pilih di Formulir
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: TARIK KARANTINA MANUAL -->
+<div class="modal fade" id="modalKarantinaManual" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold text-danger"><i class="bi bi-shield-exclamation me-2"></i>Tarik Batch ke Karantina Manual</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">Tindakan darurat ini akan langsung memotong sisa stok fisik di meja kasir dan mengisolasinya dari peredaran.</p>
+                <div class="p-3 rounded-3 mb-3 bg-light border">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Batch & Obat:</span>
+                        <strong id="karantinaBatchLabel" style="color: var(--text-heading);">-</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>Stok Aktif Tersisa di Rak:</span>
+                        <strong id="karantinaStokLabel" class="text-danger">-</strong>
+                    </div>
+                </div>
+
+                <form onsubmit="handleProsesKarantina(event)">
+                    <input type="hidden" id="karantinaIdBatch">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Jumlah Unit yang Ditarik</label>
+                        <input type="number" class="form-control rounded-pill px-3" id="karantinaInputQty" min="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Alasan Penarikan Resmi</label>
+                        <select class="form-select" id="karantinaInputAlasan" required>
+                            <option value="Kerusakan Fisik / Segel Bocor di Rak">Kerusakan Fisik / Segel Bocor di Rak</option>
+                            <option value="Perubahan Warna / Tablet Lembap">Perubahan Warna / Tablet Lembap</option>
+                            <option value="Penarikan Resmi BPOM (Batch Recall)">Penarikan Resmi BPOM (Batch Recall)</option>
+                            <option value="Karantina Dini Menjelang Jendela Retur PBF">Karantina Dini Menjelang Jendela Retur PBF</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100 py-2 rounded-pill fw-bold">
+                        Konfirmasi Isolasi ke Karantina
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: KOREKSI DATA BATCH -->
+<div class="modal fade" id="modalKoreksiBatch" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h6 class="modal-title fw-bold" style="color: var(--text-heading);"><i class="bi bi-pencil-square text-teal me-2" style="color: var(--brand-teal);"></i>Koreksi Data Batch</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form onsubmit="handleProsesKoreksi(event)">
+                    <input type="hidden" id="koreksiIdBatch">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">No. Batch Pabrik</label>
+                        <input type="text" class="form-control rounded-pill px-3" id="koreksiBatchNo" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Batas ED Baru</label>
+                        <input type="date" class="form-control rounded-pill px-3" id="koreksiBatchED" required>
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 rounded-pill py-2 fw-bold" style="background: var(--brand-teal); border: none;">
+                        Simpan Koreksi
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let batchMasterData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LogBatches));
+
+        let searchBatch = "";
+        let filterPbf = "";
+        let filterStatusStok = "aktif"; // DEFAULT CERDAS: HANYA MENAMPILKAN BATCH BERSTOK
+        let sortBatch = "ed_asc";
+        let currentBatchPage = 1;
+        let batchPageSize = 5;
+
+        let activeTargetBatch = null;
+
+        // SINGLE DATA PIPELINE ANTI-TABRAKAN
+        function runBatchPipeline() {
+            // 1. Live Search
+            let result = batchMasterData.filter(b => {
+                const q = searchBatch.toLowerCase();
+                return b.NamaObat.toLowerCase().includes(q) ||
+                       b.NomorBatch.toLowerCase().includes(q) ||
+                       b.NamaPemasok.toLowerCase().includes(q);
+            });
+
+            // 2. Filter PBF
+            if (filterPbf !== "") {
+                result = result.filter(b => b.NamaPemasok.toLowerCase().includes(filterPbf.toLowerCase()));
+            }
+
+            // 3. Filter Status Ketersediaan Stok (Solusi Cerdas Gudang)
+            if (filterStatusStok === "aktif") {
+                result = result.filter(b => b.StokSisa > 0);
+            } else if (filterStatusStok === "habis") {
+                result = result.filter(b => b.StokSisa <= 0);
+            }
+
+            // 4. Sorting Engine
+            result.sort((a, b) => {
+                switch (sortBatch) {
+                    case "ed_asc": return new Date(a.TanggalKadaluwarsaIso) - new Date(b.TanggalKadaluwarsaIso);
+                    case "ed_desc": return new Date(b.TanggalKadaluwarsaIso) - new Date(a.TanggalKadaluwarsaIso);
+                    case "in_desc": return new Date(b.TanggalMasukIso) - new Date(a.TanggalMasukIso);
+                    case "in_asc": return new Date(a.TanggalMasukIso) - new Date(b.TanggalMasukIso);
+                    case "qty_desc": return b.StokSisa - a.StokSisa;
+                    case "qty_asc": return a.StokSisa - b.StokSisa;
+                    case "name_asc": return a.NamaObat.localeCompare(b.NamaObat);
+                    default: return 0;
+                }
+            });
+
+            // 5. Pagination
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / batchPageSize) || 1;
+            currentBatchPage = Math.max(1, Math.min(currentBatchPage, totalPages));
+
+            const startIdx = (currentBatchPage - 1) * batchPageSize;
+            const endIdx = Math.min(startIdx + batchPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 6. Render ke Tabel HTML
+            const tbody = document.getElementById("batchLogTableBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-box-seam fs-3 d-block mb-1"></i>Tidak ada data batch yang cocok dengan kriteria filter.</td></tr>`;
+                document.getElementById("batchPaginationInfo").innerText = "0 batch ditemukan";
+                document.getElementById("batchPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(b => {
+                const isHabis = b.StokSisa <= 0;
+                const tr = document.createElement("tr");
+                if (isHabis) tr.style.opacity = "0.65"; // Visualisasi riwayat pasif
+
+                tr.innerHTML = `
+                    <td>
+                        <code>${b.NomorBatch}</code>
+                        <div class="small text-muted" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>Masuk: ${b.TanggalMasukFmt}</div>
+                    </td>
+                    <td>
+                        <strong style="color: var(--text-heading);">${b.NamaObat}</strong>
+                        <div class="small text-muted">${b.NamaPemasok}</div>
+                    </td>
+                    <td>
+                        <span class="fw-bold" style="color: ${b.StatusFefo.includes('Prioritas') && !isHabis ? 'var(--danger-red)' : 'var(--text-heading)'};">${b.TanggalKadaluwarsaFmt}</span>
+                        <div><span class="badge ${b.BadgeClass} rounded-pill" style="font-size: 0.68rem;">${b.StatusFefo}</span></div>
+                    </td>
+                    <td>
+                        <strong style="color: ${isHabis ? 'var(--text-muted)' : 'var(--text-heading)'};">${b.StokSisa}</strong> 
+                        <small class="text-muted">${isHabis ? 'Unit (Habis)' : 'Unit'}</small>
+                    </td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary rounded-pill px-2 py-0 me-1" title="Koreksi Typo" onclick="openKoreksiModal(${b.IdBatch}, '${b.NomorBatch}', '${b.TanggalKadaluwarsaIso}')">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            
+                            <!-- LOGIKA CERDAS: KUNCI TOMBOL JIKA STOK 0 -->
+                            ${isHabis ? 
+                                `<button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" disabled title="Stok fisik sudah kosong (0 unit), tidak ada barang di rak yang bisa ditarik"><i class="bi bi-slash-circle me-1"></i>Habis</button>` :
+                                `<button class="btn btn-outline-danger rounded-pill px-2 py-0" title="Tarik Karantina Manual" onclick="openKarantinaModal(${b.IdBatch})"><i class="bi bi-shield-exclamation"></i> Karantina</button>`
+                            }
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById("batchPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} batch`;
+            renderBatchPaginationUI(totalPages);
+        }
+
+        function renderBatchPaginationUI(totalPages) {
+            const controls = document.getElementById("batchPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentBatchPage === 1);
+            prev.onclick = () => { currentBatchPage--; runBatchPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentBatchPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentBatchPage = i; runBatchPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentBatchPage === totalPages);
+            next.onclick = () => { currentBatchPage++; runBatchPipeline(); };
+            controls.appendChild(next);
+        }
+
+        function onBatchSearch(val) { searchBatch = val; currentBatchPage = 1; runBatchPipeline(); }
+        function onBatchPbfChange(val) { filterPbf = val; currentBatchPage = 1; runBatchPipeline(); }
+        function onBatchStatusStokChange(val) { filterStatusStok = val; currentBatchPage = 1; runBatchPipeline(); }
+        function onBatchSortChange(val) { sortBatch = val; currentBatchPage = 1; runBatchPipeline(); }
+        function onBatchPageSizeChange(val) { batchPageSize = parseInt(val) || 5; currentBatchPage = 1; runBatchPipeline(); }
+
+        // SIMPAN BATCH BARU
+        async function handleSimpanBatch(e) {
+            e.preventDefault();
+            const payload = {
+                IdPemasok: parseInt(document.getElementById("inputDistributor").value),
+                IdObat: parseInt(document.getElementById("inputObat").value),
+                NomorBatch: document.getElementById("inputBatchNo").value,
+                TanggalKadaluwarsa: document.getElementById("inputED").value,
+                Kuantitas: parseInt(document.getElementById("inputQty").value),
+                HargaBeli: parseFloat(document.getElementById("inputModal").value)
+            };
+
+            const response = await fetch('/Admin/SimpanBatchBaru', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                PharmaAlert.success(res.pesan, "Batch Tercatat Sah", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan, "Validasi Gagal");
+            }
+        }
+
+        // QUICK-ADD PBF
+        async function handleQuickAddPBF(e) {
+            e.preventDefault();
+            const payload = {
+                NamaPemasok: document.getElementById("quickPbfName").value,
+                NoTelepon: document.getElementById("quickPbfTelp").value,
+                Alamat: document.getElementById("quickPbfAlamat").value
+            };
+
+            const response = await fetch('/Admin/TambahPemasok', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalQuickPBF")).hide();
+                PharmaAlert.success(res.pesan, "PBF Terdaftar", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        // KARANTINA MANUAL
+        function openKarantinaModal(id) {
+            activeTargetBatch = batchMasterData.find(b => b.IdBatch === id);
+            if (!activeTargetBatch || activeTargetBatch.StokSisa <= 0) return;
+
+            document.getElementById("karantinaIdBatch").value = id;
+            document.getElementById("karantinaBatchLabel").innerText = `${activeTargetBatch.NomorBatch} (${activeTargetBatch.NamaObat})`;
+            document.getElementById("karantinaStokLabel").innerText = `${activeTargetBatch.StokSisa} Unit`;
+            document.getElementById("karantinaInputQty").max = activeTargetBatch.StokSisa;
+            document.getElementById("karantinaInputQty").value = activeTargetBatch.StokSisa;
+
+            new bootstrap.Modal(document.getElementById("modalKarantinaManual")).show();
+        }
+
+        async function handleProsesKarantina(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById("karantinaIdBatch").value);
+            const qty = parseInt(document.getElementById("karantinaInputQty").value);
+            const alasan = document.getElementById("karantinaInputAlasan").value;
+
+            const response = await fetch('/Admin/TarikKarantinaManual', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ IdBatch: id, JumlahTarik: qty, Alasan: alasan })
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalKarantinaManual")).hide();
+                PharmaAlert.warning(res.pesan, "Isolasi Fisik Berhasil", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        // KOREKSI BATCH
+        function openKoreksiModal(id, batchNo, edIso) {
+            document.getElementById("koreksiIdBatch").value = id;
+            document.getElementById("koreksiBatchNo").value = batchNo;
+            document.getElementById("koreksiBatchED").value = edIso;
+            new bootstrap.Modal(document.getElementById("modalKoreksiBatch")).show();
+        }
+
+        async function handleProsesKoreksi(e) {
+            e.preventDefault();
+            const payload = {
+                IdBatch: parseInt(document.getElementById("koreksiIdBatch").value),
+                NomorBatchBaru: document.getElementById("koreksiBatchNo").value,
+                TanggalKadaluwarsaBaru: document.getElementById("koreksiBatchED").value
+            };
+
+            const response = await fetch('/Admin/KoreksiBatch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const res = await response.json();
+            if (res.isSukses) {
+                bootstrap.Modal.getInstance(document.getElementById("modalKoreksiBatch")).hide();
+                PharmaAlert.success(res.pesan, "Koreksi Berhasil", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+
+        // Jalankan pipeline saat halaman dimuat
+        runBatchPipeline();
+    </script>
+}

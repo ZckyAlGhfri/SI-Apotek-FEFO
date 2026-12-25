@@ -1,0 +1,58 @@
+@model string
+<!-- Dynamic Island Khusus Persona Admin Gudang & Manajerial -->
+<div class="island-outer-wrapper">
+    <button class="island-lock-satellite" id="btnNavLock" title="Kunci Tampilan Navbar">
+        <i class="bi bi-unlock-fill lock-icon"></i>
+    </button>
+
+    <nav class="dynamic-island-nav">
+        <div class="island-brand-row">
+            <a asp-controller="Admin" asp-action="Dashboard" class="island-brand">
+                <i class="bi bi-shield-check"></i>
+                <span>PharmaSentinel</span>
+            </a>
+            <div class="island-pulse-dot" title="Sistem Aktif"></div>
+        </div>
+
+        <div class="island-collapsible-content">
+            <ul class="island-menu">
+                <li>
+                    <a asp-controller="Admin" asp-action="Dashboard" class="island-link @(Model == "Radar" ? "active" : "")">
+                        <i class="bi bi-radar"></i> Radar & Telemetri
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Admin" asp-action="MasterKatalog" class="island-link @(Model == "Katalog" ? "active" : "")">
+                        <i class="bi bi-database"></i> Master Katalog
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Admin" asp-action="PenerimaanBatch" class="island-link @(Model == "Batch" ? "active" : "")">
+                        <i class="bi bi-box-seam"></i> Penerimaan Batch
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Admin" asp-action="AuditShift" class="island-link @(Model == "Audit" ? "active" : "")">
+                        <i class="bi bi-clipboard-check"></i> Audit Shift
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Admin" asp-action="AuditTrail" class="island-link @(Model == "AuditTrail" ? "active" : "")">
+                        <i class="bi bi-journal-text"></i> Jejak Audit
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Admin" asp-action="Karantina" class="island-link @(Model == "Karantina" ? "active" : "")">
+                        <i class="bi bi-shield-slash"></i> Karantina ED
+                    </a>
+                </li>
+            </ul>
+
+            <div class="island-user">
+                <span class="badge badge-role" style="background: #e0e7ff; color: #4338ca;">ADMIN</span>
+                <span class="island-user-name">@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name)</span>
+                <a asp-controller="Account" asp-action="Logout" class="text-danger ms-1 text-decoration-none" title="Keluar"><i class="bi bi-box-arrow-right"></i></a>
+            </div>
+        </div>
+    </nav>
+</div>

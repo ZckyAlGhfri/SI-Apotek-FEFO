@@ -1,0 +1,272 @@
+@model List<PharmaSentinel.Models.ViewModels.ObatPosItemDto>
+@{
+    ViewData["Title"] = "Cek Stok & Ketersediaan";
+    var kategoriList = ViewBag.DaftarKategori as List<string> ?? new List<string>();
+}
+
+<!-- NAVBAR KASIR DENGAN STATUS ACTIVE DI MENU CEK STOK -->
+<partial name="_NavbarKasir" model='@("Stok")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER KOKPIT (MENGISI AREA KOSONG AGAR BERKARAKTER) -->
+    <div class="page-header-banner">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <div class="p-2 rounded-3 bg-white text-teal shadow-sm" style="color: var(--brand-teal); font-size: 1.3rem;">
+                    <i class="bi bi-boxes"></i>
+                </div>
+                <div>
+                    <h4 class="fw-bold m-0" style="color: var(--text-heading);">Informasi Ketersediaan & Monitoring Stok</h4>
+                    <p class="small m-0 text-muted">Pantau sisa stok fisik etalase, status ambang reorder, dan tanggal kedaluwarsa FEFO terdekat.</p>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-white text-dark border px-3 py-2 rounded-pill shadow-sm">
+                <i class="bi bi-database-check text-success me-1"></i> Live MySQL
+            </span>
+            <a asp-controller="Kasir" asp-action="Index" class="btn btn-dark rounded-pill px-3 py-2 fw-bold btn-sm shadow-sm" style="background: var(--brand-teal); border: none;">
+                <i class="bi bi-cart-plus me-1"></i> Buka Meja Kasir POS
+            </a>
+        </div>
+    </div>
+
+    <!-- 2. CARD TABEL + UNIFIED COMMAND TOOLBAR -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        
+        <!-- TOOLBAR TERPADU (SEARCH + FILTER KATEGORI + SORT PRESETS INCL. FEFO ED) -->
+        <div class="row g-2 align-items-center mb-3 pb-3 border-bottom">
+            <!-- Live Search Input -->
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0 text-muted rounded-start-pill ps-3"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control rounded-end-pill py-2 border-start-0" id="stokSearchInput" placeholder="Cari nama obat, kode SKU, atau sediaan..." oninput="onStokSearch(this.value)">
+                </div>
+            </div>
+
+            <!-- Filter Kategori Dropdown -->
+            <div class="col-md-3 col-6">
+                <select class="form-select" id="stokKategoriFilter" onchange="onStokKategoriChange(this.value)">
+                    <option value="">Semua Kategori</option>
+                    @foreach (var kat in kategoriList)
+                    {
+                        <option value="@kat">@kat</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Sort Presets Dropdown (Termasuk Urutan ED FEFO) -->
+            <div class="col-md-4 col-6">
+                <select class="form-select" id="stokSortSelect" onchange="onStokSortChange(this.value)">
+                    <option value="name_asc">⚪ Nama Obat: A → Z (Default)</option>
+                    <option value="name_desc">⚪ Nama Obat: Z → A</option>
+                    <option value="ed_asc">🟢 Batas ED: Terdekat dulu (FEFO Priority)</option>
+                    <option value="ed_desc">⚪ Batas ED: Paling Aman / Jauh dulu</option>
+                    <option value="stock_asc">🔴 Sisa Stok: Paling Kritis / Tipis dulu</option>
+                    <option value="stock_desc">🟢 Sisa Stok: Paling Melimpah</option>
+                    <option value="price_asc">⚪ Harga Jual: Termurah</option>
+                    <option value="price_desc">⚪ Harga Jual: Termahal</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TABEL DATA STOK KASIR -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>Kode & Nama Obat</th>
+                        <th>Bentuk Sediaan</th>
+                        <th>Kategori Terapi</th>
+                        <th>Harga Jual Pasien</th>
+                        <th>Status Indikator Stok</th>
+                        <th>Batch Prioritas FEFO</th>
+                    </tr>
+                </thead>
+                <tbody id="tableStokKasirBody" style="font-size: 0.86rem;"></tbody>
+            </table>
+        </div>
+
+        <!-- BARIS KONTROL BAWAH: PAGE SIZE SELECTOR + INFO + TOMBOL PAGINATION -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+            
+            <!-- Page Size Selector -->
+            <div class="d-flex align-items-center gap-2">
+                <small class="text-muted fw-bold">Tampilkan:</small>
+                <select class="form-select" style="width: auto; padding: 4px 30px 4px 12px !important;" id="pageSizeSelect" onchange="onPageSizeChange(this.value)">
+                    <option value="5" selected>5 data per halaman</option>
+                    <option value="10">10 data per halaman</option>
+                    <option value="15">15 data per halaman</option>
+                    <option value="20">20 data per halaman</option>
+                </select>
+            </div>
+
+            <!-- Info Baris Data -->
+            <small class="text-muted fw-bold" id="stokPaginationInfo">Memuat...</small>
+
+            <!-- Tombol Halaman (Zero Reload) -->
+            <ul class="pagination-cockpit m-0" id="stokPaginationControls"></ul>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const STOK_MASTER_DATA = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model));
+
+        let searchStok = "";
+        let filterKategori = "";
+        let sortStok = "name_asc";
+        let currentStokPage = 1;
+        let stokPageSize = 5;
+
+        // SINGLE DATA PIPELINE ANTI-TABRAKAN
+        function runStokPipeline() {
+            // 1. Live Search
+            let result = STOK_MASTER_DATA.filter(item => {
+                const q = searchStok.toLowerCase();
+                return item.NamaObat.toLowerCase().includes(q) || 
+                       item.KodeObat.toLowerCase().includes(q) || 
+                       item.BentukSediaan.toLowerCase().includes(q);
+            });
+
+            // 2. Filter Kategori
+            if (filterKategori !== "") {
+                result = result.filter(item => item.Kategori.toLowerCase() === filterKategori.toLowerCase());
+            }
+
+            // 3. Sorting Engine (Termasuk Sorting ED FEFO Berdasarkan Batch Terdekat)
+            result.sort((a, b) => {
+                switch (sortStok) {
+                    case "name_asc": return a.NamaObat.localeCompare(b.NamaObat);
+                    case "name_desc": return b.NamaObat.localeCompare(a.NamaObat);
+                    case "ed_asc": // Prioritas FEFO: Tanggal ED Terdekat ke Atas
+                        return new Date(a.ClosestBatchEDIso) - new Date(b.ClosestBatchEDIso);
+                    case "ed_desc": // Tanggal ED Paling Jauh
+                        return new Date(b.ClosestBatchEDIso) - new Date(a.ClosestBatchEDIso);
+                    case "stock_asc": return a.TotalStok - b.TotalStok;
+                    case "stock_desc": return b.TotalStok - a.TotalStok;
+                    case "price_asc": return a.HargaJual - b.HargaJual;
+                    case "price_desc": return b.HargaJual - a.HargaJual;
+                    default: return 0;
+                }
+            });
+
+            // 4. Pagination
+            const totalItems = result.length;
+            const totalPages = Math.ceil(totalItems / stokPageSize) || 1;
+            currentStokPage = Math.max(1, Math.min(currentStokPage, totalPages));
+
+            const startIdx = (currentStokPage - 1) * stokPageSize;
+            const endIdx = Math.min(startIdx + stokPageSize, totalItems);
+            const paginatedRows = result.slice(startIdx, endIdx);
+
+            // 5. Render ke Tabel
+            const tbody = document.getElementById("tableStokKasirBody");
+            tbody.innerHTML = "";
+
+            if (paginatedRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-search fs-3 d-block mb-1"></i>Tidak ada obat yang cocok dengan kriteria filter.</td></tr>`;
+                document.getElementById("stokPaginationInfo").innerText = "0 obat ditemukan";
+                document.getElementById("stokPaginationControls").innerHTML = "";
+                return;
+            }
+
+            paginatedRows.forEach(item => {
+                let badgeClass = "bg-success-subtle text-success border-success";
+                let badgeIcon = "bi-check-circle";
+                let badgeText = `Aman (${item.TotalStok})`;
+
+                if (item.TotalStok <= 2) {
+                    badgeClass = "bg-danger-subtle text-danger border-danger";
+                    badgeIcon = "bi-exclamation-octagon-fill";
+                    badgeText = `Kritis (${item.TotalStok})`;
+                } else if (item.TotalStok <= item.StokMinimumAlert) {
+                    badgeClass = "bg-warning-subtle text-warning-emphasis border-warning";
+                    badgeIcon = "bi-exclamation-triangle-fill";
+                    badgeText = `Menipis (${item.TotalStok})`;
+                }
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>
+                        <code>${item.KodeObat}</code>
+                        <div class="fw-bold mt-1" style="color: var(--text-heading);">${item.NamaObat}</div>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">${item.BentukSediaan}</span></td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">${item.Kategori}</span></td>
+                    <td><strong style="color: var(--brand-teal);">Rp ${item.HargaJual.toLocaleString('id-ID')}</strong></td>
+                    <td>
+                        <span class="badge ${badgeClass} border rounded-pill px-2 py-1">
+                            <i class="bi ${badgeIcon} me-1"></i>${badgeText}
+                        </span>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Batas Min: ${item.StokMinimumAlert}</small>
+                    </td>
+                    <td style="color: var(--text-heading); font-size: 0.82rem; font-weight: 600;">
+                        <code>${item.ClosestBatchNo}</code>
+                        <div class="small text-danger fw-bold" style="font-size: 0.72rem;">ED: ${item.ClosestBatchED}</div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById("stokPaginationInfo").innerText = `Menampilkan ${startIdx + 1}-${endIdx} dari ${totalItems} obat aktif`;
+            renderStokPaginationUI(totalPages);
+        }
+
+        function renderStokPaginationUI(totalPages) {
+            const controls = document.getElementById("stokPaginationControls");
+            controls.innerHTML = "";
+
+            const prev = document.createElement("button");
+            prev.className = "page-pill-btn";
+            prev.innerHTML = '<i class="bi bi-chevron-left"></i>';
+            prev.disabled = (currentStokPage === 1);
+            prev.onclick = () => { currentStokPage--; runStokPipeline(); };
+            controls.appendChild(prev);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement("button");
+                btn.className = `page-pill-btn ${i === currentStokPage ? 'active' : ''}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentStokPage = i; runStokPipeline(); };
+                controls.appendChild(btn);
+            }
+
+            const next = document.createElement("button");
+            next.className = "page-pill-btn";
+            next.innerHTML = '<i class="bi bi-chevron-right"></i>';
+            next.disabled = (currentStokPage === totalPages);
+            next.onclick = () => { currentStokPage++; runStokPipeline(); };
+            controls.appendChild(next);
+        }
+
+        function onStokSearch(val) {
+            searchStok = val;
+            currentStokPage = 1;
+            runStokPipeline();
+        }
+
+        function onStokKategoriChange(val) {
+            filterKategori = val;
+            currentStokPage = 1;
+            runStokPipeline();
+        }
+
+        function onStokSortChange(val) {
+            sortStok = val;
+            currentStokPage = 1;
+            runStokPipeline();
+        }
+
+        function onPageSizeChange(val) {
+            stokPageSize = parseInt(val) || 5;
+            currentStokPage = 1;
+            runStokPipeline();
+        }
+
+        runStokPipeline();
+    </script>
+}

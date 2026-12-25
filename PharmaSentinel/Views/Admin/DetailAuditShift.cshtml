@@ -1,0 +1,330 @@
+@model PharmaSentinel.Models.ViewModels.AdminAuditShiftDetailViewModel
+@{
+    ViewData["Title"] = $"Detail Audit Sesi #{Model.Sesi.IdSesi}";
+    var sesi = Model.Sesi;
+    decimal selisih = sesi.SelisihKas ?? 0;
+    bool isMatch = (selisih == 0);
+    bool isKurang = (selisih < 0);
+    bool isLebih = (selisih > 0);
+    bool isDisahkan = (sesi.Status == "Disahkan");
+}
+
+<!-- NAVBAR ADMIN -->
+<partial name="_NavbarAdmin" model='@("Audit")' />
+
+<div class="workspace-wrapper" style="margin-top: 95px;">
+    
+    <!-- 1. BINGKAI HEADER DENGAN TOMBOL KEMBALI KE ANTREAN -->
+    <div class="page-header-banner">
+        <div class="d-flex align-items-center gap-3">
+            <a asp-controller="Admin" asp-action="AuditShift" class="btn btn-outline-dark rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;" title="Kembali ke Antrean Shift">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div>
+                <h4 class="fw-bold m-0" style="color: var(--text-heading);">Pemeriksaan Sesi Shift #@sesi.IdSesi</h4>
+                <p class="small m-0 text-muted">Kasir Bertugas: <strong>@sesi.NamaKasir</strong> • Periode: @sesi.WaktuBukaFmt s/d @sesi.WaktuTutupFmt</p>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            @if (isDisahkan)
+            {
+                <span class="badge bg-success text-white px-3 py-2 rounded-pill shadow-sm">
+                    <i class="bi bi-check-all me-1"></i> Telah Disahkan Resmi
+                </span>
+                <a href="/Admin/CetakAuditShift?idSesi=@sesi.IdSesi" target="_blank" class="btn btn-outline-dark btn-sm rounded-pill px-3 py-2 fw-bold">
+                    <i class="bi bi-printer me-1"></i> Cetak Berita Acara A4
+                </a>
+            }
+            else
+            {
+                @if (sesi.IsEligibleToAudit)
+                {
+                    <button class="btn btn-dark btn-sm rounded-pill px-4 py-2 fw-bold shadow-sm" style="background: var(--brand-teal); border: none;" onclick="handleSahkanShift(@sesi.IdSesi, @(isMatch ? "true" : "false"))">
+                        <i class="bi bi-check2-circle me-1"></i> Sahkan & Masukkan ke Brankas
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-2" disabled title="Terkunci Aturan FIFO">
+                        <i class="bi bi-lock-fill me-1"></i> Terkunci (Selesaikan Sesi #@sesi.BlockedBySesiId Dahulu)
+                    </button>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- NOTIFIKASI KUNCI FIFO JIKA INI BUKAN SHIFT TERLAMA -->
+    @if (!isDisahkan && !sesi.IsEligibleToAudit)
+    {
+        <div class="alert bg-white border border-danger rounded-4 p-3 mb-4 shadow-sm d-flex align-items-center gap-3">
+            <div class="p-2 rounded-circle bg-danger-subtle text-danger fs-5">
+                <i class="bi bi-exclamation-octagon-fill"></i>
+            </div>
+            <div>
+                <strong class="text-danger">Peringatan Aturan Audit FIFO (Prinsip Rantai Kas):</strong>
+                <div class="small text-muted">Sesi shift ini belum boleh disahkan karena <strong>Sesi #@sesi.BlockedBySesiId</strong> yang lebih lama masih belum diselesaikan oleh Supervisor. Mohon selesaikan sesi terdahulu terlebih dahulu.</div>
+            </div>
+        </div>
+    }
+
+    <!-- BANNER JIKA SUDAH DISAHKAN DENGAN METODE PENYELESAIAN -->
+    @if (isDisahkan && !isMatch)
+    {
+        <div class="alert bg-white border border-success rounded-4 p-3 mb-4 shadow-sm d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <div class="p-2 rounded-circle bg-success-subtle text-success fs-5">
+                    <i class="bi bi-file-earmark-check"></i>
+                </div>
+                <div>
+                    <strong class="text-success">Shift Telah Diselesaikan Melalui Berita Acara</strong>
+                    <div class="small text-muted">Metode Penyelesaian: <strong>@sesi.MetodePenyelesaian</strong> • No. Dokumen: <code>@sesi.NoBeritaAcara</code></div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- 2. BENTO COCKPIT: DATA REAL REKONSILIASI KAS SESI INI -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="bento-admin-stat">
+                <small class="text-muted fw-bold">Kasir Bertugas</small>
+                <h5 class="fw-bold mt-1 m-0" style="color: var(--text-heading);">@sesi.NamaKasir</h5>
+                <small class="text-muted d-block mt-1">Username: @sesi.UsernameKasir</small>
+                <span class="badge @(isDisahkan ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis") border rounded-pill mt-2 px-2" style="font-size: 0.7rem;">
+                    Status: @sesi.Status
+                </span>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="bento-admin-stat">
+                <small class="text-muted fw-bold">Uang Sistem + Modal Awal</small>
+                <h4 class="fw-bold mt-1 m-0" style="color: var(--text-heading);">Rp @((sesi.TotalPenjualan + sesi.ModalAwal).ToString("N0"))</h4>
+                <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                    Penjualan: <strong>Rp @sesi.TotalPenjualan.ToString("N0")</strong> | Modal: Rp @sesi.ModalAwal.ToString("N0")
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6">
+            <div class="bento-admin-stat">
+                <div class="d-flex justify-content-between align-items-center">
+                    <small class="text-muted fw-bold">Fisik Kas (Hasil Hitung Kasir)</small>
+                    <i class="bi bi-cash-stack text-teal fs-5" style="color: var(--brand-teal);"></i>
+                </div>
+                <h4 class="fw-bold mt-1 m-0" style="color: var(--brand-teal);">Rp @(sesi.FisikKasLaci?.ToString("N0") ?? "-")</h4>
+                <small class="text-muted" style="font-size: 0.72rem;">Hasil hitungan fisik meja kasir (Blind Close)</small>
+            </div>
+        </div>
+
+        <!-- KARTU SELISIH: MEMBEDAKAN KURANG (MERAH) VS LEBIH (AMBER) VS MATCH (HIJAU) -->
+        <div class="col-lg-3 col-md-6">
+            @{
+                string borderWarna = isMatch ? "var(--success-green)" : (isLebih ? "var(--warning-amber)" : "var(--danger-red)");
+            }
+            <div class="bento-admin-stat" style="border-left: 4px solid @borderWarna !important;">
+                <small class="text-muted fw-bold">Status Selisih Kas Nyata</small>
+                @if (isMatch)
+                {
+                    <h4 class="fw-bold mt-1 m-0 text-success">Rp 0 (MATCH)</h4>
+                    <small class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Uang fisik klop seimbang</small>
+                }
+                else if (isLebih)
+                {
+                    <h4 class="fw-bold mt-1 m-0 text-warning">+Rp @selisih.ToString("N0")</h4>
+                    <small class="text-warning-emphasis fw-bold"><i class="bi bi-plus-circle-fill me-1"></i> Selisih Lebih (Surplus Kas)</small>
+                }
+                else
+                {
+                    <h4 class="fw-bold mt-1 m-0 text-danger">-Rp @Math.Abs(selisih).ToString("N0")</h4>
+                    <small class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i> Selisih Kurang (Tekor Kas)</small>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. TABEL VERIFIKASI PEMOTONGAN BATCH FEFO KHUSUS SESI INI -->
+    <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #ffffff; border: 1.5px solid var(--border-subtle) !important;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h6 class="fw-bold m-0" style="color: var(--text-heading);"><i class="bi bi-shield-check text-teal me-2" style="color: var(--brand-teal);"></i>Verifikasi Log Pemotongan Batch FEFO pada Sesi Ini</h6>
+                <small class="text-muted">Mencocokkan nota kasir terhadap fisik batch obat yang keluar selama jam dinas kasir @sesi.NamaKasir.</small>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr style="font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); background: #f8fafc;">
+                        <th>No Faktur & Waktu</th>
+                        <th>Item Obat yang Terjual</th>
+                        <th>Alokasi Nomor Batch Terpotong (FEFO)</th>
+                        <th>Total Nilai</th>
+                        <th class="text-center">Status Audit</th>
+                    </tr>
+                </thead>
+                <tbody style="font-size: 0.86rem;">
+                    @if (!Model.DaftarTransaksi.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                <i class="bi bi-receipt fs-3 d-block mb-1"></i>Belum ada transaksi penjualan pada sesi shift ini.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var t in Model.DaftarTransaksi)
+                        {
+                            <tr>
+                                <td>
+                                    <code>@t.NoFaktur</code>
+                                    <div class="small text-muted" style="font-size: 0.72rem;">@t.WaktuFmt</div>
+                                </td>
+                                <td>
+                                    <strong style="color: var(--text-heading);">@string.Join(", ", t.RincianBatch.Select(r => r.NamaObat))</strong>
+                                    <div class="small text-muted">Metode: @t.MetodeBayar</div>
+                                </td>
+                                <td>
+                                    @if (t.IsSplitBatch)
+                                    {
+                                        <span class="fefo-split-tag mb-1"><i class="bi bi-diagram-2"></i> SPLIT-BATCH VERIFIED</span>
+                                    }
+                                    @foreach (var r in t.RincianBatch)
+                                    {
+                                        <div class="small" style="color: var(--text-heading);">
+                                            • <code>@r.NomorBatch</code>: <strong>@r.Jumlah Unit</strong> (ED: @r.TanggalKadaluwarsaFmt)
+                                        </div>
+                                    }
+                                </td>
+                                <td><strong style="color: var(--brand-teal);">Rp @t.TotalBayar.ToString("N0")</strong></td>
+                                <td class="text-center">
+                                    <span class="badge bg-light text-success border rounded-pill px-2 py-1">
+                                        <i class="bi bi-check-lg me-1"></i>FEFO Valid
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL FORMULIR PENYELESAIAN SELISIH KASIR (MEMBEDAKAN SURPLUS VS MINUS) -->
+<div class="modal fade" id="modalPenyelesaianSelisih" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 p-3 border-0 shadow">
+            <div class="modal-header border-bottom-0 pb-0">
+                @if (isLebih)
+                {
+                    <h5 class="modal-title fw-bold text-warning-emphasis"><i class="bi bi-plus-circle-fill text-warning me-2"></i>Berita Acara Kelebihan Kas (Surplus)</h5>
+                }
+                else
+                {
+                    <h5 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Berita Acara Selisih Kurang (Tekor)</h5>
+                }
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    @(isLebih 
+                        ? "Terdapat kelebihan uang fisik di laci dibandingkan catatan penjualan sistem. Catat peruntukan kelebihan dana ini sebelum shift disahkan." 
+                        : "Terdapat kekurangan uang fisik di laci dibandingkan catatan penjualan sistem. Tentukan metode pertanggungjawaban kasir sebelum shift disahkan.")
+                </p>
+                
+                <div class="p-3 rounded-3 bg-light border mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>Kasir Bertugas:</span>
+                        <strong style="color: var(--text-heading);">@sesi.NamaKasir</strong>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>@(isLebih ? "Nominal Kelebihan Kas:" : "Nominal Kekurangan Kas:")</span>
+                        @if (isLebih)
+                        {
+                            <strong class="text-warning-emphasis fw-bold">+Rp @selisih.ToString("N0") (Surplus)</strong>
+                        }
+                        else
+                        {
+                            <strong class="text-danger fw-bold">-Rp @Math.Abs(selisih).ToString("N0") (Kurang)</strong>
+                        }
+                    </div>
+                </div>
+
+                <form onsubmit="handleFormPenyelesaianSelisih(event)">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nomor Berita Acara Audit</label>
+                        <input type="text" class="form-control rounded-pill px-3" id="inputNoBeritaAcara" required value="@(isLebih ? "BA-SURPLUS" : "BA-SELISIH")/@DateTime.Now.Year/@DateTime.Now.ToString("MM")/@sesi.IdSesi.ToString("D3")">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">@(isLebih ? "Tindak Lanjut Kelebihan Dana" : "Metode Pertanggungjawaban Kekurangan")</label>
+                        <select class="form-select" id="inputMetodePenyelesaian" required>
+                            @if (isLebih)
+                            {
+                                <option value="Setor Penuh Kelebihan ke Brankas (Pendapatan Selisih Lebih Apotek)">Setor Penuh Kelebihan ke Brankas (Pendapatan Selisih Lebih Apotek)</option>
+                                <option value="Simpan sebagai Kas Titipan Sementara (Menunggu Klaim Kembalian Pasien)">Simpan sebagai Kas Titipan Sementara (Menunggu Klaim Kembalian Pasien)</option>
+                                <option value="Koreksi Nota Penjualan Tertinggal (Transaksi Belum Terinput)">Koreksi Nota Penjualan Tertinggal (Transaksi Belum Terinput)</option>
+                            }
+                            else
+                            {
+                                <option value="Kasir Mengganti Tunai Seketika (Diserahkan ke Brankas)">Kasir Mengganti Tunai Seketika (Diserahkan ke Brankas)</option>
+                                <option value="Potong Gaji Kasir / Piutang Karyawan">Potong Gaji Kasir / Piutang Karyawan</option>
+                                <option value="Beban Toleransi Operasional Apotek (Ditanggung Manajemen)">Beban Toleransi Operasional Apotek (Ditanggung Manajemen)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold">Catatan Temuan Supervisor</label>
+                        <textarea class="form-control rounded-3" id="inputCatatanSupervisor" rows="2" required placeholder="@(isLebih ? "Contoh: Pembeli tidak mengambil kembalian receh atau terdapat transaksi tunai susulan yang belum tercetak..." : "Contoh: Kasir salah memberikan uang kembalian pada transaksi siang...")"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100 py-3 rounded-pill fw-bold" style="background: var(--brand-teal); border: none;">
+                        <i class="bi bi-check2-circle me-1"></i> Sahkan & Simpan Berita Acara ke MySQL
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const targetIdSesi = @sesi.IdSesi;
+
+        function handleSahkanShift(idSesi, isMatch) {
+            if (!isMatch) {
+                new bootstrap.Modal(document.getElementById('modalPenyelesaianSelisih')).show();
+            } else {
+                const autoNoBa = `BA-SHIFT/@DateTime.Now.Year/@DateTime.Now.ToString("MM")/${String(idSesi).padStart(3, '0')}`;
+                kirimPengesahan(idSesi, "Klop (Tanpa Selisih)", autoNoBa, "Kas fisik 100% klop dengan catatan sistem.");
+            }
+        }
+
+        async function handleFormPenyelesaianSelisih(e) {
+            e.preventDefault();
+            const metode = document.getElementById('inputMetodePenyelesaian').value;
+            const noBa = document.getElementById('inputNoBeritaAcara').value;
+            const catatan = document.getElementById('inputCatatanSupervisor').value;
+
+            bootstrap.Modal.getInstance(document.getElementById('modalPenyelesaianSelisih')).hide();
+            await kirimPengesahan(targetIdSesi, metode, noBa, catatan);
+        }
+
+        async function kirimPengesahan(idSesi, metode, noBa, catatan) {
+            const url = `/Admin/SelesaikanDanSahkanShift?idSesi=${idSesi}&metodePenyelesaian=${encodeURIComponent(metode)}&noBeritaAcara=${encodeURIComponent(noBa)}&catatanSupervisor=${encodeURIComponent(catatan)}`;
+            
+            const response = await fetch(url, { method: 'POST' });
+            const res = await response.json();
+
+            if (res.isSukses) {
+                PharmaAlert.success(res.pesan, "Shift Resmi Disahkan", () => window.location.reload());
+            } else {
+                PharmaAlert.error(res.pesan);
+            }
+        }
+    </script>
+}

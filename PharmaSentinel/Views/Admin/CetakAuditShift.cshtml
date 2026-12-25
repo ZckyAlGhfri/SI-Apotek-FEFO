@@ -1,0 +1,150 @@
+@model PharmaSentinel.Models.Entities.SesiShift
+@{
+    Layout = null;
+    var indoCulture = new System.Globalization.CultureInfo("id-ID");
+    var kasir = Model.Pengguna;
+    decimal modalAwal = Model.ModalAwal;
+    decimal tunaiSistem = Model.TotalPenjualanTunai;
+    decimal harusnyaDiLaci = modalAwal + tunaiSistem;
+    decimal fisikLaci = Model.TotalFisikLaci ?? harusnyaDiLaci;
+    decimal selisih = Model.SelisihKas ?? 0;
+
+    var tglDokumen = Model.WaktuTutup ?? Model.WaktuBuka;
+    string noDokumenResmi = (!string.IsNullOrWhiteSpace(Model.NoBeritaAcara) && Model.NoBeritaAcara != "-")
+        ? Model.NoBeritaAcara
+        : $"BA-SHIFT/{Model.WaktuBuka:yyyy/MM}/{Model.IdSesi:D3}";
+}
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Berita Acara Rekonsiliasi Shift #@Model.IdSesi</title>
+    <style>
+        body { font-family: 'Times New Roman', Times, serif; margin: 0; padding: 25mm 20mm; font-size: 12pt; line-height: 1.5; color: #000; }
+        .header { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .header h2 { margin: 0; font-size: 15pt; font-weight: bold; }
+        .header p { margin: 2px 0; font-size: 10pt; }
+        .title { text-align: center; font-size: 13pt; font-weight: bold; text-decoration: underline; margin-bottom: 5px; }
+        .subtitle { text-align: center; font-size: 11pt; margin-bottom: 25px; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        table, th, td { border: 1px solid #000; }
+        th, td { padding: 8px 12px; text-align: left; font-size: 11pt; }
+        th { background-color: #f2f2f2; }
+        .text-end { text-align: right; }
+        .signatures { margin-top: 40px; display: flex; justify-content: space-between; }
+        .sig-box { width: 45%; text-align: center; }
+        .no-print { margin-bottom: 20px; text-align: center; font-family: sans-serif; }
+        .btn-print { padding: 8px 20px; background: #0d9488; color: white; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        
+        @@media print {
+            .no-print { display: none !important; }
+            body { padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print">
+        <button class="btn-print" onclick="window.print()">🖨️ Cetak Dokumen / Simpan PDF</button>
+        <button class="btn-print" style="background:#475569;" onclick="window.close()">✕ Tutup</button>
+    </div>
+
+    <div class="header">
+        <h2>APOTEK PHARMASENTINEL PURWAKARTA</h2>
+        <p>Izin Operasional Apotek (SIA): 503/442/SIA/DPMPTSP/2026 • Akreditasi Kemenkes RI</p>
+        <p>Jl. Raya Purwakarta No. 42, Kabupaten Purwakarta, Jawa Barat • Telp: (0264) 822-1900</p>
+    </div>
+
+    <div class="title">BERITA ACARA REKONSILIASI KAS & TUTUP SHIFT KASIR</div>
+    <div class="subtitle">Nomor Dokumen: <strong>@noDokumenResmi</strong></div>
+
+    <p>Pada hari ini, <strong>@tglDokumen.ToString("dddd", indoCulture)</strong> tanggal <strong>@tglDokumen.ToString("dd MMMM yyyy", indoCulture)</strong>, telah dilakukan perhitungan fisik kas laci (<em>Blind Close</em>) dan verifikasi pembukuan kasir dengan rincian data sebagai berikut:</p>
+
+    <table>
+        <tr>
+            <th style="width: 35%;">Parameter Audit</th>
+            <th>Rincian Catatan Sesi Shift</th>
+        </tr>
+        <tr>
+            <td>ID Sesi / Tanggal Kerja</td>
+            <td><strong>Sesi #@Model.IdSesi</strong> • @Model.WaktuBuka.ToString("dd MMMM yyyy", indoCulture)</td>
+        </tr>
+        <tr>
+            <td>Jam Buka - Tutup Shift</td>
+            <td>@Model.WaktuBuka.ToString("HH:mm") WIB s/d @(Model.WaktuTutup?.ToString("HH:mm") ?? DateTime.Now.ToString("HH:mm")) WIB</td>
+        </tr>
+        <tr>
+            <td>Petugas Kasir Pelaksana</td>
+            <td><strong>@(kasir?.NamaLengkap ?? "Kasir")</strong> (Username: @(kasir?.Username ?? "kasir"))</td>
+        </tr>
+        <tr>
+            <td>Supervisor / Penanggung Jawab</td>
+            <td><strong>apt. M. Zacky Alghifari, S.Farm.</strong> (Lead Auditor)</td>
+        </tr>
+    </table>
+
+    <p style="margin-top: 20px;"><strong>Rincian Rekonsiliasi Keuangan:</strong></p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>Komponen Kasir</th>
+                <th class="text-end">Jumlah Nominal</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td style="text-align: center;">1</td>
+                <td>Modal Awal Uang Kembalian di Laci</td>
+                <td class="text-end">Rp @modalAwal.ToString("N0")</td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">2</td>
+                <td>Total Penjualan Tunai Tercatat Sistem</td>
+                <td class="text-end">Rp @tunaiSistem.ToString("N0")</td>
+            </tr>
+            <tr style="background-color: #f8fafc; font-weight: bold;">
+                <td style="text-align: center;">3</td>
+                <td>Total Uang Kas yang Seharusnya Ada di Laci (1 + 2)</td>
+                <td class="text-end">Rp @harusnyaDiLaci.ToString("N0")</td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">4</td>
+                <td>Total Uang Fisik Hasil Hitungan Kasir (<em>Blind Close</em>)</td>
+                <td class="text-end"><strong>Rp @fisikLaci.ToString("N0")</strong></td>
+            </tr>
+            <tr style="font-weight: bold; background-color: @(selisih == 0 ? "#f0fdf4" : (selisih > 0 ? "#fefce8" : "#fff1f2"));">
+                <td style="text-align: center;">5</td>
+                <td>Selisih Kas Fisik (4 - 3)</td>
+                <td class="text-end" style="color: @(selisih == 0 ? "green" : (selisih > 0 ? "#b45309" : "red"));">
+                    @(selisih == 0 ? "Rp 0 (MATCH / KLOP)" : (selisih > 0 ? $"+Rp {selisih:N0} (LEBIH / SURPLUS)" : $"-Rp {Math.Abs(selisih):N0} (KURANG / TEKOR)"))
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div style="margin-top: 15px; padding: 10px; border: 1px solid #000; background: #fafafa;">
+        <div><strong>Metode Pertanggungjawaban / Penyelesaian:</strong> @(Model.MetodePenyelesaian ?? "Klop (Tanpa Selisih)")</div>
+        <div><strong>Catatan Temuan Supervisor:</strong> @(Model.CatatanSupervisor ?? "Semua perhitungan kasir fisik dan pemotongan stok FEFO dinyatakan sah.")</div>
+    </div>
+
+    <div class="signatures">
+        <div class="sig-box">
+            <p>Kasir yang Bertugas,<br>Menyerahkan Kas Laci</p>
+            <br><br><br>
+            <p><strong>@(kasir?.NamaLengkap ?? "Kasir")</strong><br>Staf Pelayanan Farmasi</p>
+        </div>
+        <div class="sig-box">
+            <p>Purwakarta, @tglDokumen.ToString("dd MMMM yyyy", indoCulture)<br>Supervisor / Kepala Apotek,</p>
+            <br><br><br>
+            <p><strong>apt. M. Zacky Alghifari, S.Farm.</strong><br>SIPA: 19980512/SIPA-32.14/2026/2001</p>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() { setTimeout(function() { window.print(); }, 400); };
+    </script>
+</body>
+</html>

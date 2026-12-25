@@ -1,0 +1,43 @@
+@model string
+<!-- Dynamic Island Khusus Persona Kasir -->
+<div class="island-outer-wrapper">
+    <button class="island-lock-satellite" id="btnNavLock" title="Kunci Tampilan Navbar">
+        <i class="bi bi-unlock-fill lock-icon"></i>
+    </button>
+
+    <nav class="dynamic-island-nav">
+        <div class="island-brand-row">
+            <a asp-controller="Kasir" asp-action="Index" class="island-brand">
+                <i class="bi bi-capsule-pill"></i>
+                <span>PharmaSentinel</span>
+            </a>
+            <div class="island-pulse-dot" title="Sistem Aktif"></div>
+        </div>
+
+        <div class="island-collapsible-content">
+            <ul class="island-menu">
+                <li>
+                    <a asp-controller="Kasir" asp-action="Index" class="island-link @(Model == "POS" ? "active" : "")">
+                        <i class="bi bi-cart3"></i> Kasir POS
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Kasir" asp-action="RiwayatShift" class="island-link @(Model == "Riwayat" ? "active" : "")">
+                        <i class="bi bi-receipt"></i> Riwayat Shift
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Kasir" asp-action="CekStok" class="island-link @(Model == "Stok" ? "active" : "")">
+                        <i class="bi bi-search"></i> Cek Stok
+                    </a>
+                </li>
+            </ul>
+
+            <div class="island-user">
+                <span class="badge badge-role" style="background: var(--brand-teal-light); color: var(--brand-teal);">KASIR</span>
+                <span class="island-user-name">@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity?.Name)</span>
+                <a asp-controller="Account" asp-action="Logout" class="text-danger ms-1 text-decoration-none" title="Keluar"><i class="bi bi-box-arrow-right"></i></a>
+            </div>
+        </div>
+    </nav>
+</div>
