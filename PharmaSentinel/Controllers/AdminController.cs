@@ -538,6 +538,7 @@ namespace PharmaSentinel.Controllers
             var waktuAkhir = sesi.WaktuTutup ?? DateTime.Now;
 
             var trxList = await _context.Penjualan
+                .IgnoreQueryFilters()
                 .Where(p => (p.IdSesi == sesi.IdSesi) || (p.IdSesi == null && p.IdPengguna == sesi.IdPengguna && p.TanggalTransaksi >= waktuMulai && p.TanggalTransaksi <= waktuAkhir))
                 .Include(p => p.DetailItems)
                     .ThenInclude(d => d.BatchObat)
@@ -636,6 +637,7 @@ namespace PharmaSentinel.Controllers
 
             // Ambil seluruh data karantina yang belum selesai diproses (status == "Diisolasi")
             var rawList = await _context.KarantinaObat
+                .IgnoreQueryFilters()
                 .Where(k => k.StatusPenyelesaian == "Diisolasi")
                 .Include(k => k.BatchObat)
                     .ThenInclude(b => b!.Obat)
@@ -810,6 +812,7 @@ namespace PharmaSentinel.Controllers
         public async Task<IActionResult> CetakSuratRetur(int idKarantina)
         {
             var item = await _context.KarantinaObat
+                .IgnoreQueryFilters()
                 .Include(k => k.BatchObat).ThenInclude(b => b!.Obat)
                 .Include(k => k.BatchObat).ThenInclude(b => b!.Pemasok)
                 .FirstOrDefaultAsync(k => k.IdKarantina == idKarantina);
@@ -823,6 +826,7 @@ namespace PharmaSentinel.Controllers
         public async Task<IActionResult> CetakBapPemusnahan(int idKarantina)
         {
             var item = await _context.KarantinaObat
+                .IgnoreQueryFilters()
                 .Include(k => k.BatchObat).ThenInclude(b => b!.Obat)
                 .Include(k => k.BatchObat).ThenInclude(b => b!.Pemasok)
                 .FirstOrDefaultAsync(k => k.IdKarantina == idKarantina);

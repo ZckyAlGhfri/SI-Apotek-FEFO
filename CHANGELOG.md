@@ -5,6 +5,27 @@ Semua perubahan penting pada proyek **PharmaSentinel** dicatat secara kronologis
 
 ---
 
+## [Checkpoint 2A] — 2027-01-01 (Keamanan Autentikasi & Integritas Filter Historis)
+### Ringkasan Perubahan
+* **Status Aktif Pengguna (`Pengguna.cs`):** Menambahkan properti `IsAktif` yang dipetakan ke kolom `is_aktif` (default `true`) untuk mendukung penonaktifan akun tanpa menghapus data historis.
+* **Penutupan Celah Keamanan & RBAC Login (`AccountController.cs`):**
+  * Menghapus method demo `QuickLogin(string role)` yang sebelumnya memungkinkan bypass autentikasi via URL.
+  * Menambahkan validasi `!user.IsAktif` saat proses login dengan pesan error yang jelas.
+  * Menambahkan pengalihan (redirect) khusus untuk peran `Gudang` ke `/Admin/PenerimaanBatch`.
+  * Menambahkan action `AccessDenied()` untuk menangani respons HTTP 403.
+* **Halaman Akses Ditolak (`Views/Account/AccessDenied.cshtml`):** Membuat view baru bergaya *Editorial Light Cockpit* menggunakan kelas dari `wwwroot/css/pharmasentinel.css` tanpa menambah file CSS baru, dilengkapi tombol navigasi kembali sesuai peran pengguna.
+* **Integritas Data Historis (`.IgnoreQueryFilters()`):** Menambahkan `.IgnoreQueryFilters()` pada query historis dan cetak dokumen (`KasirController`: `RiwayatShift`, `CetakStruk`; `AdminController`: `DetailAuditShift`, `Karantina`, `CetakSuratRetur`, `CetakBapPemusnahan`) agar obat/pemasok yang telah di-*soft delete* tetap tampil namanya di catatan transaksi lama dan dokumen resmi.
+
+### Daftar File yang Diubah / Dibuat
+* `PharmaSentinel/Models/Entities/Pengguna.cs` *(diubah)*
+* `PharmaSentinel/Controllers/AccountController.cs` *(diubah)*
+* `PharmaSentinel/Views/Account/AccessDenied.cshtml` *(dibuat)*
+* `PharmaSentinel/Controllers/KasirController.cs` *(diubah)*
+* `PharmaSentinel/Controllers/AdminController.cs` *(diubah)*
+* `CHANGELOG.md` *(diubah)*
+
+---
+
 ## [Baseline] — 2027-01-01 (Transisi ke AI Studio Apps)
 ### Status Awal
 * Menambahkan `PROJECT_CONTEXT.md` sebagai acuan utama arsitektur, aturan bisnis FEFO, skema MySQL lokal (`db_apotek_fefo`), dan batasan pengembangan tugas kuliah (`localhost`).

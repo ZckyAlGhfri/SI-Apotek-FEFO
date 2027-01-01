@@ -25,6 +25,7 @@ namespace PharmaSentinel.Controllers
             if (User.Identity != null && User.Identity.IsAuthenticated)
             {
                 if (User.IsInRole("Admin")) return RedirectToAction("Dashboard", "Admin");
+                if (User.IsInRole("Gudang")) return RedirectToAction("PenerimaanBatch", "Admin");
                 if (User.IsInRole("Kasir")) return RedirectToAction("Index", "Kasir");
             }
 
@@ -53,6 +54,12 @@ namespace PharmaSentinel.Controllers
                 return View(model);
             }
 
+            if (!user.IsAktif)
+            {
+                model.ErrorMessage = "Akun Anda telah dinonaktifkan. Hubungi Administrator untuk informasi lebih lanjut.";
+                return View(model);
+            }
+
             await SignInUserAsync(user.Username, user.NamaLengkap, user.Peran);
 
             // Redirect sesuai peran hak akses (RBAC)
@@ -60,26 +67,18 @@ namespace PharmaSentinel.Controllers
             {
                 return RedirectToAction("Dashboard", "Admin");
             }
+            if (user.Peran == "Gudang")
+            {
+                return RedirectToAction("PenerimaanBatch", "Admin");
+            }
             return RedirectToAction("Index", "Kasir");
         }
 
-        // GET: /Account/QuickLogin?role=Kasir (Pintasan 1-Klik untuk Presentasi Dosen)
+        // GET: /Account/AccessDenied
         [HttpGet]
-        public async Task<IActionResult> QuickLogin(string role)
+        public IActionResult AccessDenied()
         {
-            var user = await _context.Pengguna.FirstOrDefaultAsync(u => u.Peran == role);
-            if (user == null)
-            {
-                return RedirectToAction("Login");
-            }
-
-            await SignInUserAsync(user.Username, user.NamaLengkap, user.Peran);
-
-            if (user.Peran == "Admin")
-            {
-                return RedirectToAction("Dashboard", "Admin");
-            }
-            return RedirectToAction("Index", "Kasir");
+            return View();
         }
 
         // GET: /Account/Logout

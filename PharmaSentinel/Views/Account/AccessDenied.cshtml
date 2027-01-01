@@ -1,0 +1,58 @@
+@{
+    ViewData["Title"] = "Akses Ditolak";
+    string homeUrl = Url.Action("Login", "Account") ?? "/Account/Login";
+    string homeLabel = "Kembali ke Halaman Masuk";
+
+    if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        if (User.IsInRole("Admin"))
+        {
+            homeUrl = Url.Action("Dashboard", "Admin") ?? "/Admin/Dashboard";
+            homeLabel = "Kembali ke Dashboard Admin";
+        }
+        else if (User.IsInRole("Gudang"))
+        {
+            homeUrl = Url.Action("PenerimaanBatch", "Admin") ?? "/Admin/PenerimaanBatch";
+            homeLabel = "Kembali ke Penerimaan Batch";
+        }
+        else if (User.IsInRole("Kasir"))
+        {
+            homeUrl = Url.Action("Index", "Kasir") ?? "/Kasir/Index";
+            homeLabel = "Kembali ke Meja Kasir";
+        }
+    }
+}
+
+<div class="workspace-wrapper d-flex align-items-center justify-content-center" style="min-height: calc(100vh - 110px); padding-top: 40px; padding-bottom: 40px;">
+    <div class="bento-admin-stat text-center p-4 p-md-5" style="max-width: 520px; width: 100%;">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-4 mb-3"
+             style="width: 72px; height: 72px; background: var(--danger-red-light); color: var(--danger-red); font-size: 2rem;">
+            <i class="bi bi-shield-lock-fill"></i>
+        </div>
+
+        <div class="mb-2">
+            <span class="badge rounded-pill px-3 py-1 fw-semibold"
+                  style="background: var(--danger-red-light); color: var(--danger-red); font-size: 0.75rem; letter-spacing: 0.04em;">
+                HTTP 403 • AKSES TERBATAS
+            </span>
+        </div>
+
+        <h2 class="fw-bold mb-2" style="color: var(--text-heading);">Akses Ditolak</h2>
+        <p class="mb-4" style="color: var(--text-muted); font-size: 0.95rem;">
+            Maaf, peran akun Anda saat ini tidak memiliki izin otorisasi untuk membuka halaman atau fitur ini.
+        </p>
+
+        <div class="d-flex flex-column flex-sm-row gap-2 justify-content-center">
+            <a href="@homeUrl" class="btn rounded-pill px-4 py-2 fw-semibold text-white"
+               style="background: var(--brand-teal); border: none;">
+                <i class="bi bi-arrow-left-circle me-1"></i> @homeLabel
+            </a>
+            @if (User.Identity != null && User.Identity.IsAuthenticated)
+            {
+                <a href="@Url.Action("Logout", "Account")" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold">
+                    <i class="bi bi-box-arrow-right me-1"></i> Keluar Akun
+                </a>
+            }
+        </div>
+    </div>
+</div>

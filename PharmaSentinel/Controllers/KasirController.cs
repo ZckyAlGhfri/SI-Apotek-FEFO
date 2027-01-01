@@ -192,6 +192,7 @@ namespace PharmaSentinel.Controllers
             }
 
             var transaksiList = await _context.Penjualan
+                .IgnoreQueryFilters()
                 .Where(p => p.IdSesi == sesiAktif.IdSesi)
                 .Include(p => p.DetailItems)
                     .ThenInclude(d => d.BatchObat)
@@ -322,6 +323,7 @@ namespace PharmaSentinel.Controllers
         public async Task<IActionResult> CetakStruk(int idPenjualan)
         {
             var trx = await _context.Penjualan
+                .IgnoreQueryFilters()
                 .Include(p => p.Pengguna)
                 .Include(p => p.DetailItems)
                     .ThenInclude(d => d.BatchObat)

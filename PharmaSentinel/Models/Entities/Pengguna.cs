@@ -28,7 +28,10 @@ namespace PharmaSentinel.Models.Entities
         [Required]
         [MaxLength(20)]
         [Column("peran")]
-        public string Peran { get; set; } = "Kasir"; // "Admin" atau "Kasir"
+        public string Peran { get; set; } = "Kasir"; // "Admin", "Gudang", atau "Kasir"
+
+        [Column("is_aktif")]
+        public bool IsAktif { get; set; } = true;
 
         public ICollection<Penjualan> DaftarPenjualan { get; set; } = new List<Penjualan>();
     }
