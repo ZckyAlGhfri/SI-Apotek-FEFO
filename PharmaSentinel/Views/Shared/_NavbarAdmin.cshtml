@@ -18,17 +18,7 @@
             <ul class="island-menu">
                 <li>
                     <a asp-controller="Admin" asp-action="Dashboard" class="island-link @(Model == "Radar" ? "active" : "")">
-                        <i class="bi bi-radar"></i> Radar & Telemetri
-                    </a>
-                </li>
-                <li>
-                    <a asp-controller="Admin" asp-action="MasterKatalog" class="island-link @(Model == "Katalog" ? "active" : "")">
-                        <i class="bi bi-database"></i> Master Katalog
-                    </a>
-                </li>
-                <li>
-                    <a asp-controller="Admin" asp-action="PenerimaanBatch" class="island-link @(Model == "Batch" ? "active" : "")">
-                        <i class="bi bi-box-seam"></i> Penerimaan Batch
+                        <i class="bi bi-radar"></i> Dashboard
                     </a>
                 </li>
                 <li>
@@ -42,8 +32,8 @@
                     </a>
                 </li>
                 <li>
-                    <a asp-controller="Admin" asp-action="Karantina" class="island-link @(Model == "Karantina" ? "active" : "")">
-                        <i class="bi bi-shield-slash"></i> Karantina ED
+                    <a asp-controller="Admin" asp-action="ManajemenStaf" class="island-link @(Model == "ManajemenStaf" ? "active" : "")">
+                        <i class="bi bi-people"></i> Manajemen Staf
                     </a>
                 </li>
             </ul>

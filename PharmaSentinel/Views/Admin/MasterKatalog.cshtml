@@ -4,7 +4,7 @@
 }
 
 <!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU KATALOG -->
-<partial name="_NavbarAdmin" model='@("Katalog")' />
+<partial name='@(User.IsInRole("Gudang") ? "_NavbarGudang" : "_NavbarAdmin")' model='@("Katalog")' />
 
 <div class="workspace-wrapper" style="margin-top: 95px;">
     

@@ -5,6 +5,36 @@ Semua perubahan penting pada proyek **PharmaSentinel** dicatat secara kronologis
 
 ---
 
+## [Checkpoint 2B] — 2027-01-01 (Pemisahan 3 Role, Navbar Dinamis & Manajemen Staf)
+### Ringkasan Perubahan
+* **Otorisasi Ketat per-Action (`AdminController.cs`):**
+  * Mengubah atribut class-level menjadi `[Authorize]` dan memasang `[Authorize(Roles = "Admin")]` secara eksplisit pada seluruh action manajerial/audit/staf (`AuditShift`, `DetailAuditShift`, `SelesaikanDanSahkanShift`, `CetakAuditShift`, `AuditTrail`, `ManajemenStaf`, `TambahStaf`, `UpdateStaf`, `ToggleAktifStaf`, `ResetPasswordStaf`).
+  * Memasang `[Authorize(Roles = "Admin,Gudang")]` secara eksplisit pada seluruh action logistik/gudang (`Dashboard`, `MasterKatalog`, `TambahObat`, `UpdateObatAmbang`, `DeaktivasiObat`, `PulihkanObat`, `TambahPemasok`, `PenerimaanBatch`, `SimpanBatchBaru`, `TarikKarantinaManual`, `KoreksiBatch`, `Karantina`, `ProsesReturPbf`, `ProsesPemusnahan`, `CetakSuratRetur`, `CetakBapPemusnahan`).
+* **Pemisahan Navbar Dinamis:**
+  * Membuat `_NavbarGudang.cshtml` (4 menu: `Radar ED`, `Master Katalog`, `Penerimaan Batch`, `Karantina ED`; badge `GUDANG` warna amber).
+  * Memperbarui `_NavbarAdmin.cshtml` menjadi 4 menu manajerial (`Dashboard`, `Audit Shift`, `Jejak Audit`, `Manajemen Staf`).
+  * Mengubah partial navbar di `Dashboard.cshtml`, `MasterKatalog.cshtml`, `PenerimaanBatch.cshtml`, dan `Karantina.cshtml` menjadi dinamis berdasarkan role `Gudang` vs `Admin`.
+  * Pada `Dashboard.cshtml`, menyembunyikan tombol `Audit Report` dari role `Gudang` dan menambahkan baris pintasan tinjauan logistik (`Master Katalog`, `Penerimaan Batch`, `Karantina ED`) khusus role `Admin`.
+* **Modul Manajemen Staf (`/Admin/ManajemenStaf`):**
+  * Membuat `AdminManajemenStafViewModel.cs` (tanpa `PasswordHash`), menambahkan action `ManajemenStaf`, `TambahStaf`, `UpdateStaf`, `ToggleAktifStaf`, dan `ResetPasswordStaf` dengan validasi anti-lockout (tidak dapat menonaktifkan/menurunkan peran akun sendiri atau Admin aktif terakhir) serta pencatatan ke `AuditLog` (tanpa password/hash).
+  * Membuat `Views/Admin/ManajemenStaf.cshtml` bergaya *Editorial Light Cockpit* dengan Bento stats, Single Data Pipeline (live search, filter peran, filter status, sort, page size 5/10/15, pagination 0 ms), dan konfirmasi via `PharmaAlert`.
+* **Polish `AccessDenied.cshtml`:** Merapikan kedua tombol aksi (`Kembali ke Beranda` dan `Keluar Akun`) agar sejajar 1 baris dengan `text-nowrap`.
+
+### Daftar File yang Diubah / Dibuat
+* `PharmaSentinel/Controllers/AdminController.cs` *(diubah)*
+* `PharmaSentinel/Models/ViewModels/AdminManajemenStafViewModel.cs` *(dibuat)*
+* `PharmaSentinel/Views/Shared/_NavbarGudang.cshtml` *(dibuat)*
+* `PharmaSentinel/Views/Shared/_NavbarAdmin.cshtml` *(diubah)*
+* `PharmaSentinel/Views/Admin/Dashboard.cshtml` *(diubah)*
+* `PharmaSentinel/Views/Admin/MasterKatalog.cshtml` *(diubah)*
+* `PharmaSentinel/Views/Admin/PenerimaanBatch.cshtml` *(diubah)*
+* `PharmaSentinel/Views/Admin/Karantina.cshtml` *(diubah)*
+* `PharmaSentinel/Views/Admin/ManajemenStaf.cshtml` *(dibuat)*
+* `PharmaSentinel/Views/Account/AccessDenied.cshtml` *(diubah)*
+* `CHANGELOG.md` *(diubah)*
+
+---
+
 ## [Checkpoint 2A] — 2027-01-01 (Keamanan Autentikasi & Integritas Filter Historis)
 ### Ringkasan Perubahan
 * **Status Aktif Pengguna (`Pengguna.cs`):** Menambahkan properti `IsAktif` yang dipetakan ke kolom `is_aktif` (default `true`) untuk mendukung penonaktifan akun tanpa menghapus data historis.

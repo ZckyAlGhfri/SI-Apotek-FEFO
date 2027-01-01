@@ -3,8 +3,8 @@
     ViewData["Title"] = "Dashboard Eksekutif & Radar ED";
 }
 
-<!-- NAVBAR ADMIN DENGAN STATUS ACTIVE DI MENU RADAR -->
-<partial name="_NavbarAdmin" model='@("Radar")' />
+<!-- NAVBAR DINAMIS SESUAI ROLE (ADMIN / GUDANG) -->
+<partial name='@(User.IsInRole("Gudang") ? "_NavbarGudang" : "_NavbarAdmin")' model='@("Radar")' />
 
 <div class="workspace-wrapper" style="margin-top: 95px;">
     
@@ -24,11 +24,32 @@
                 <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
                 FEFO Protocol: 100% Compliant
             </span>
-            <button class="btn btn-dark btn-sm rounded-pill px-3 py-2 fw-bold shadow-sm" onclick="PharmaAlert.success('Laporan rekapitulasi audit inventaris gudang berhasil dicetak (Simulated PDF)!', 'Laporan Terbit')">
-                <i class="bi bi-download me-1"></i> Audit Report
-            </button>
+            @if (User.IsInRole("Admin"))
+            {
+                <button class="btn btn-dark btn-sm rounded-pill px-3 py-2 fw-bold shadow-sm" onclick="PharmaAlert.success('Laporan rekapitulasi audit inventaris gudang berhasil dicetak (Simulated PDF)!', 'Laporan Terbit')">
+                    <i class="bi bi-download me-1"></i> Audit Report
+                </button>
+            }
         </div>
     </div>
+
+    @if (User.IsInRole("Admin"))
+    {
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 px-3 py-2 rounded-4 bg-white border shadow-sm">
+            <span class="small fw-bold text-muted"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Pintasan Tinjauan Logistik (APA):</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Admin" asp-action="MasterKatalog" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-database me-1"></i> Master Katalog
+                </a>
+                <a asp-controller="Admin" asp-action="PenerimaanBatch" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-box-seam me-1"></i> Penerimaan Batch
+                </a>
+                <a asp-controller="Admin" asp-action="Karantina" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-shield-slash me-1"></i> Karantina ED
+                </a>
+            </div>
+        </div>
+    }
 
     <!-- 2. BENTO 4-CARD STATS EKSEKUTIF DARI DATABASE MYSQL -->
     <div class="row g-3 mb-4">

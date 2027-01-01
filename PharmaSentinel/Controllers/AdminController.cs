@@ -8,7 +8,7 @@ using PharmaSentinel.Services;
 
 namespace PharmaSentinel.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize]
     public class AdminController : Controller
     {
         private readonly AppDbContext _context;
@@ -22,6 +22,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/Dashboard (Telemetri Eksekutif & Radar ED H-90)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> Dashboard()
         {
             var today = DateTime.Today;
@@ -104,6 +105,7 @@ namespace PharmaSentinel.Controllers
         // Placeholder aksi modul admin lainnya (akan kita bangun bertahap)
         // GET: /Admin/MasterKatalog (Menampilkan 2 Tab: Master Obat & Pemasok PBF)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> MasterKatalog()
         {
             var today = DateTime.Today;
@@ -172,6 +174,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/TambahObat (Simpan Master Obat Baru ke MySQL)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> TambahObat([FromBody] TambahObatRequestDto request)
         {
@@ -201,6 +204,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/UpdateObatAmbang (Update Ambang Minimum & Harga Jual)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> UpdateObatAmbang([FromBody] UpdateAmbangRequestDto request)
         {
@@ -220,6 +224,7 @@ namespace PharmaSentinel.Controllers
         // POST: /Admin/DeaktivasiObat (Soft Delete / Hapus Aman)
         // POST: /Admin/DeaktivasiObat (Soft Delete Murni & Otomatis Merekam Jejak Audit)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> DeaktivasiObat(int idObat)
         {
@@ -252,6 +257,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/TambahPemasok (Simpan PBF Baru ke MySQL)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> TambahPemasok([FromBody] TambahPemasokRequestDto request)
         {
@@ -275,6 +281,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/PenerimaanBatch (Halaman Penerimaan Faktur & Log Antrean FEFO)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> PenerimaanBatch()
         {
             var today = DateTime.Today;
@@ -359,6 +366,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/SimpanBatchBaru (Simpan Batch Baru ke MySQL dengan Validasi Anti-ED Lampau)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> SimpanBatchBaru([FromBody] SimpanBatchRequestDto request)
         {
@@ -394,6 +402,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/TarikKarantinaManual (Potong Stok & Rekam ke Tabel Karantina)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> TarikKarantinaManual([FromBody] TarikKarantinaRequestDto request)
         {
@@ -433,6 +442,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/KoreksiBatch (Koreksi Typo Nomor Batch atau Tanggal ED)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> KoreksiBatch([FromBody] KoreksiBatchRequestDto request)
         {
@@ -448,6 +458,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/AuditShift (LEVEL 1: MASTER ANTREAN SHIFT DENGAN ATURAN FIFO KETAT)
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AuditShift()
         {
             // Ambil seluruh sesi shift diurutkan dari yang TERLAMA (WaktuBuka ASC - FIFO Murni)
@@ -517,6 +528,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/DetailAuditShift?idSesi=... (LEVEL 2: RINCIAN BEDAH SESI SHIFT SPESIFIK)
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DetailAuditShift(int idSesi)
         {
             var sesi = await _context.SesiShift
@@ -593,6 +605,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/SelesaikanDanSahkanShift (Validasi Pengesahan Berantai)
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> SelesaikanDanSahkanShift(int idSesi, string metodePenyelesaian, string noBeritaAcara, string catatanSupervisor)
         {
@@ -631,6 +644,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/Karantina (Halaman Isolasi Fisik, Retur PBF & Berita Acara Pemusnahan)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> Karantina()
         {
             var today = DateTime.Today;
@@ -702,6 +716,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/ProsesReturPbf (Cetak Surat Retur Resmi & Selesaikan Karantina)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> ProsesReturPbf(int idKarantina, string noSuratRetur, string alasanRetur)
         {
@@ -718,6 +733,7 @@ namespace PharmaSentinel.Controllers
 
         // POST: /Admin/ProsesPemusnahan (Terbitkan Berita Acara Pemusnahan BPOM)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> ProsesPemusnahan(int idKarantina, string noBap, string namaSaksiApoteker)
         {
@@ -734,6 +750,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/AuditTrail (Pusat Pengawasan Jejak Forensik Sistem)
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> AuditTrail()
         {
             var rawLogs = await _context.AuditLog
@@ -781,6 +798,7 @@ namespace PharmaSentinel.Controllers
         }
         // POST: /Admin/PulihkanObat (Mengaktifkan Kembali SKU yang Tidak Sengaja Dinonaktifkan)
         [HttpPost]
+        [Authorize(Roles = "Admin,Gudang")]
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> PulihkanObat(int idObat)
         {
@@ -809,6 +827,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/CetakSuratRetur?idKarantina=... (Format A4 Resmi Kop Apotek)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> CetakSuratRetur(int idKarantina)
         {
             var item = await _context.KarantinaObat
@@ -823,6 +842,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/CetakBapPemusnahan?idKarantina=... (Format A4 Resmi BPOM)
         [HttpGet]
+        [Authorize(Roles = "Admin,Gudang")]
         public async Task<IActionResult> CetakBapPemusnahan(int idKarantina)
         {
             var item = await _context.KarantinaObat
@@ -837,6 +857,7 @@ namespace PharmaSentinel.Controllers
 
         // GET: /Admin/CetakAuditShift?idSesi=... (Format A4 Rekonsiliasi Kas Shift)
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CetakAuditShift(int idSesi)
         {
             var sesi = await _context.SesiShift
@@ -845,6 +866,243 @@ namespace PharmaSentinel.Controllers
 
             if (sesi == null) return NotFound("Sesi shift tidak ditemukan.");
             return View(sesi);
+        }
+
+        // =========================================================================
+        // MANAJEMEN STAF & SOFT DEACTIVATION (KHUSUS ROLE ADMIN)
+        // =========================================================================
+
+        // GET: /Admin/ManajemenStaf
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ManajemenStaf()
+        {
+            var users = await _context.Pengguna
+                .OrderBy(u => u.NamaLengkap)
+                .Select(u => new StafRowDto
+                {
+                    IdPengguna = u.IdPengguna,
+                    Username = u.Username,
+                    NamaLengkap = u.NamaLengkap,
+                    Peran = u.Peran,
+                    IsAktif = u.IsAktif,
+                    JumlahTransaksi = u.DaftarPenjualan.Count,
+                    JumlahShift = _context.SesiShift.Count(s => s.IdPengguna == u.IdPengguna)
+                })
+                .ToListAsync();
+
+            var viewModel = new AdminManajemenStafViewModel
+            {
+                TotalStaf = users.Count,
+                TotalAktif = users.Count(u => u.IsAktif),
+                TotalNonaktif = users.Count(u => !u.IsAktif),
+                TotalAdmin = users.Count(u => u.Peran == "Admin"),
+                TotalGudang = users.Count(u => u.Peran == "Gudang"),
+                TotalKasir = users.Count(u => u.Peran == "Kasir"),
+                CurrentUsername = User.Identity?.Name ?? string.Empty,
+                DaftarStaf = users
+            };
+
+            return View(viewModel);
+        }
+
+        // POST: /Admin/TambahStaf
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> TambahStaf([FromBody] TambahStafRequestDto request)
+        {
+            var username = (request.Username ?? string.Empty).Trim();
+            var namaLengkap = (request.NamaLengkap ?? string.Empty).Trim();
+            var peran = (request.Peran ?? string.Empty).Trim();
+            var password = request.Password ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(namaLengkap))
+            {
+                return Json(new { isSukses = false, pesan = "Username dan Nama Lengkap wajib diisi!" });
+            }
+
+            if (peran != "Admin" && peran != "Gudang" && peran != "Kasir")
+            {
+                return Json(new { isSukses = false, pesan = "Peran tidak valid! Pilih Admin, Gudang, atau Kasir." });
+            }
+
+            if (password.Length < 6)
+            {
+                return Json(new { isSukses = false, pesan = "Kata sandi minimal harus 6 karakter!" });
+            }
+
+            bool exists = await _context.Pengguna.AnyAsync(u => u.Username.ToLower() == username.ToLower());
+            if (exists)
+            {
+                return Json(new { isSukses = false, pesan = $"Username '{username}' sudah terdaftar di sistem!" });
+            }
+
+            var newUser = new Pengguna
+            {
+                Username = username,
+                NamaLengkap = namaLengkap,
+                Peran = peran,
+                PasswordHash = DbInitializer.HashPassword(password),
+                IsAktif = true
+            };
+
+            _context.Pengguna.Add(newUser);
+            await _context.SaveChangesAsync();
+
+            await _auditService.CatatAktivitasAsync(
+                User.Identity?.Name ?? "Admin",
+                "Admin",
+                "Manajemen Staf",
+                "CREATE",
+                $"Menambahkan akun staf baru '{newUser.Username}' ({newUser.NamaLengkap}) dengan peran {newUser.Peran}",
+                null,
+                System.Text.Json.JsonSerializer.Serialize(new { newUser.Username, newUser.NamaLengkap, newUser.Peran, newUser.IsAktif })
+            );
+
+            return Json(new { isSukses = true, pesan = $"Akun staf '{newUser.NamaLengkap}' ({newUser.Peran}) berhasil ditambahkan!" });
+        }
+
+        // POST: /Admin/UpdateStaf
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> UpdateStaf([FromBody] UpdateStafRequestDto request)
+        {
+            var user = await _context.Pengguna.FindAsync(request.IdPengguna);
+            if (user == null)
+            {
+                return Json(new { isSukses = false, pesan = "Data staf tidak ditemukan!" });
+            }
+
+            var namaLengkap = (request.NamaLengkap ?? string.Empty).Trim();
+            var peranBaru = (request.Peran ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(namaLengkap))
+            {
+                return Json(new { isSukses = false, pesan = "Nama Lengkap tidak boleh kosong!" });
+            }
+
+            if (peranBaru != "Admin" && peranBaru != "Gudang" && peranBaru != "Kasir")
+            {
+                return Json(new { isSukses = false, pesan = "Peran tidak valid! Pilih Admin, Gudang, atau Kasir." });
+            }
+
+            var currentUsername = User.Identity?.Name ?? string.Empty;
+            if (user.Username.Equals(currentUsername, StringComparison.OrdinalIgnoreCase) && peranBaru != user.Peran)
+            {
+                return Json(new { isSukses = false, pesan = "Anda tidak dapat mengubah/menurunkan peran akun Anda sendiri yang sedang aktif login!" });
+            }
+
+            if (user.Peran == "Admin" && user.IsAktif && peranBaru != "Admin")
+            {
+                int activeAdminCount = await _context.Pengguna.CountAsync(u => u.Peran == "Admin" && u.IsAktif);
+                if (activeAdminCount <= 1)
+                {
+                    return Json(new { isSukses = false, pesan = "DITOLAK: Sistem wajib memiliki minimal 1 akun Admin aktif!" });
+                }
+            }
+
+            var dataSebelum = System.Text.Json.JsonSerializer.Serialize(new { user.Username, user.NamaLengkap, user.Peran, user.IsAktif });
+
+            user.NamaLengkap = namaLengkap;
+            user.Peran = peranBaru;
+            await _context.SaveChangesAsync();
+
+            var dataSesudah = System.Text.Json.JsonSerializer.Serialize(new { user.Username, user.NamaLengkap, user.Peran, user.IsAktif });
+
+            await _auditService.CatatAktivitasAsync(
+                User.Identity?.Name ?? "Admin",
+                "Admin",
+                "Manajemen Staf",
+                "UPDATE",
+                $"Memperbarui data/peran staf '{user.Username}' ({user.NamaLengkap} → {user.Peran})",
+                dataSebelum,
+                dataSesudah
+            );
+
+            return Json(new { isSukses = true, pesan = $"Data staf '{user.NamaLengkap}' berhasil diperbarui!" });
+        }
+
+        // POST: /Admin/ToggleAktifStaf
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> ToggleAktifStaf([FromBody] ToggleAktifStafRequestDto request)
+        {
+            var user = await _context.Pengguna.FindAsync(request.IdPengguna);
+            if (user == null)
+            {
+                return Json(new { isSukses = false, pesan = "Data staf tidak ditemukan!" });
+            }
+
+            var currentUsername = User.Identity?.Name ?? string.Empty;
+            if (user.Username.Equals(currentUsername, StringComparison.OrdinalIgnoreCase) && user.IsAktif)
+            {
+                return Json(new { isSukses = false, pesan = "DITOLAK: Anda tidak dapat menonaktifkan akun Anda sendiri yang sedang login!" });
+            }
+
+            if (user.Peran == "Admin" && user.IsAktif)
+            {
+                int activeAdminCount = await _context.Pengguna.CountAsync(u => u.Peran == "Admin" && u.IsAktif);
+                if (activeAdminCount <= 1)
+                {
+                    return Json(new { isSukses = false, pesan = "DITOLAK: Tidak dapat menonaktifkan Admin aktif terakhir di sistem!" });
+                }
+            }
+
+            var dataSebelum = System.Text.Json.JsonSerializer.Serialize(new { user.Username, user.NamaLengkap, user.Peran, user.IsAktif });
+            user.IsAktif = !user.IsAktif;
+            await _context.SaveChangesAsync();
+
+            var dataSesudah = System.Text.Json.JsonSerializer.Serialize(new { user.Username, user.NamaLengkap, user.Peran, user.IsAktif });
+            string statusLabel = user.IsAktif ? "diaktifkan kembali" : "dinonaktifkan (Soft Deactivation)";
+
+            await _auditService.CatatAktivitasAsync(
+                User.Identity?.Name ?? "Admin",
+                "Admin",
+                "Manajemen Staf",
+                user.IsAktif ? "UPDATE" : "SOFT_DELETE",
+                $"Akun staf '{user.Username}' ({user.NamaLengkap}) {statusLabel}",
+                dataSebelum,
+                dataSesudah
+            );
+
+            return Json(new { isSukses = true, pesan = $"Akun '{user.NamaLengkap}' berhasil {statusLabel}!" });
+        }
+
+        // POST: /Admin/ResetPasswordStaf
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> ResetPasswordStaf([FromBody] ResetPasswordStafRequestDto request)
+        {
+            var user = await _context.Pengguna.FindAsync(request.IdPengguna);
+            if (user == null)
+            {
+                return Json(new { isSukses = false, pesan = "Data staf tidak ditemukan!" });
+            }
+
+            var passwordBaru = request.PasswordBaru ?? string.Empty;
+            if (passwordBaru.Length < 6)
+            {
+                return Json(new { isSukses = false, pesan = "Kata sandi baru minimal harus 6 karakter!" });
+            }
+
+            user.PasswordHash = DbInitializer.HashPassword(passwordBaru);
+            await _context.SaveChangesAsync();
+
+            await _auditService.CatatAktivitasAsync(
+                User.Identity?.Name ?? "Admin",
+                "Admin",
+                "Manajemen Staf",
+                "UPDATE",
+                $"Mereset kata sandi akun staf '{user.Username}' ({user.NamaLengkap})",
+                null,
+                System.Text.Json.JsonSerializer.Serialize(new { user.Username, user.NamaLengkap, Keterangan = "Kata sandi diperbarui oleh Admin" })
+            );
+
+            return Json(new { isSukses = true, pesan = $"Kata sandi untuk '{user.NamaLengkap}' berhasil direset!" });
         }
     }
 }
